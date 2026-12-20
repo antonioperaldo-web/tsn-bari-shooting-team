@@ -1,0 +1,17 @@
+{
+  "name": "TSN Bari Shooting Team",
+  "short_name": "TSN Bari",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f8",
+  "theme_color": "#102b43",
+  "description": "Community sportiva del settore giovanile TSN Bari",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
