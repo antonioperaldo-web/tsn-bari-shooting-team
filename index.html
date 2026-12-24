@@ -80,7 +80,7 @@ function currentAthleteId(){return (isParent()||isCoach())?activeAthlete:profile
 function showAuth(msg=""){ $("app").classList.add("hidden");$("auth").classList.remove("hidden");$("authMsg").textContent=msg}
 function showApp(){ $("auth").classList.add("hidden");$("app").classList.remove("hidden")}
 async function init(){
- if(!window.supabase||!window.TSN_CONFIG||!TSN_CONFIG.url||!TSN_CONFIG.anonKey||TSN_CONFIG.anonKey.includes("INSERISCI")){showAuth("Configurazione non completata. Segui il README per inserire URL e chiave pubblica Supabase in config.js.");$("loginForm").classList.add("hidden");$("forgotBtn").classList.add("hidden");return}
+ if(!window.supabase||!window.TSN_CONFIG||!TSN_CONFIG.url||!TSN_CONFIG.anonKey||TSN_CONFIG.anonKey.includes("https://dronqjxcdpdglfsmllxy.supabase.co")){showAuth("Configurazione non completata. Segui il README per inserire URL e chiave pubblica Supabase in config.js.");$("loginForm").classList.add("hidden");$("forgotBtn").classList.add("hidden");return}
  sb=window.supabase.createClient(TSN_CONFIG.url,TSN_CONFIG.anonKey);
  const {data:{session:s}}=await sb.auth.getSession();session=s;
  sb.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){profile=null;showAuth()}else setTimeout(loadApp,0)});
