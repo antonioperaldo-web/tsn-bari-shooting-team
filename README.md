@@ -1,147 +1,100 @@
 # TSN Bari Shooting Team
 
-PWA open source per la community sportiva del settore giovanile TSN Bari. Interfaccia mobile-first, autenticazione Supabase, database PostgreSQL, ruoli tecnico/atleta/genitore, sfide con approvazione del tecnico, XP, achievement, calendario, bacheca moderata e note riservate del tecnico.
+PWA mobile-first per la squadra sportiva TSN Bari. Il progetto usa HTML/CSS/JavaScript senza framework, Supabase per autenticazione e database e Cloudflare Pages per la pubblicazione.
 
-## Stato del progetto
+## Funzioni
 
-Questo pacchetto è uno **starter deployabile**: include frontend, schema SQL con Row Level Security e istruzioni di pubblicazione. Non è ancora online e non contiene account o dati reali. Prima di invitare i ragazzi, completa configurazione, test e verifica delle policy con account di prova.
+- Accesso privato: gli account sono invitati dal responsabile, senza registrazione pubblica.
+- Ruoli tecnico, atleta e genitore.
+- Gestione profili, specialità, sesso e anno di nascita; categoria UITS 2026 calcolata automaticamente.
+- Calendario gestito dal tecnico con distinzione tra allenamenti e gare.
+- **Risultati inseriti dall'atleta**: scelta della gara già presente nel calendario, specialità ISSF, inserimento delle singole serie e totale calcolato automaticamente.
+- L'atleta può riaprire e modificare liberamente le proprie serie.
+- Il risultato resta collegato all'evento/gara e alla specialità, evitando duplicati per la stessa combinazione atleta-gara-specialità.
+- Storico risultati consultabile dall'atleta, dal genitore collegato e dal tecnico secondo il ruolo.
+- Pistola con punteggio intero; carabina con decimali.
+- Regole di colpi per le categorie giovanili: Giovanissimi 20, Allievi 30; Ragazzi, Juniores, Seniores e Master normalmente 60, con programmi specifici per alcune specialità.
+- Sfide con approvazione del tecnico, XP, achievement, bacheca moderata e note riservate del tecnico.
+- PWA installabile su smartphone.
 
-## Stack gratuito iniziale
+## Catalogo sportivo UITS 2026
 
-- **GitHub**: repository pubblico e codice open source.
-- **Cloudflare Pages**: hosting statico e URL `*.pages.dev`.
-- **Supabase**: autenticazione e PostgreSQL.
+Il catalogo iniziale comprende le specialità elencate nel Titolo 2, Art. 2 del Programma Sportivo Federale ISSF 2026: carabina, pistola, bersaglio mobile, 300 m Open, Open VI e specialità Para. Le specialità disponibili nella tendina sono filtrate in base alla categoria dell'atleta. Target Sprint è una prova a tempo e non viene trattata come somma di serie in questa maschera.
 
-I piani gratuiti hanno limiti e non equivalgono a un servizio con SLA. Supabase Free può sospendere i progetti dopo una settimana di inattività; controlla sempre i limiti e le condizioni aggiornate. Per un servizio essenziale per un'organizzazione sportiva, pianifica backup e un eventuale piano a pagamento se la continuità diventa necessaria.
+Categorie 2026 e anni di nascita:
+- Giovanissimi: 2015–2016
+- Allievi: 2013–2014
+- Ragazzi: 2011–2012
+- Juniores: 2005–2010
+- Seniores: 1976–2004
+- Master: 1975 e precedenti
 
-## 1. Crea Supabase
+Per Juniores, Seniores e Master viene mantenuta la distinzione Uomini/Donne. Le categorie speciali Para, Open VI e Open 300 m possono essere impostate manualmente dal tecnico. Le sottofasce Junior 1/Junior 2 e Master/Gran Master/Veterani non sono gestite come categorie separate nel profilo: il PSF prevede che siano applicate solo a determinate competizioni. Il programma specifico della gara prevale sul numero standard di colpi; il catalogo potrà essere aggiornato se UITS pubblicherà integrazioni o rettifiche.
 
-1. Vai su <https://supabase.com/> e crea un account.
-2. Crea un nuovo progetto personale, ad esempio `tsn-bari-shooting-team`.
-3. Scegli una password robusta per il database e conservala in un password manager.
-4. Quando il progetto è pronto, apri **Project Settings → API** (o **Connect**) e copia:
-   - Project URL
-   - anon/public key (può essere esposta nel browser perché le tabelle sono protette da RLS)
-5. Non copiare mai la `service_role` key nel sito, in GitHub o in `config.js`.
+Fonte: [Programma Sportivo Federale UITS ISSF 2026](https://cdn.tsnbagheria.it/docs/programmi-sportivi/2026/UITS-ProgrammaSportivoFederale2026.pdf).
 
-## 2. Crea le tabelle e le regole di sicurezza
+## Aggiornamento di un progetto Supabase già esistente
 
-1. Nel progetto Supabase apri **SQL Editor → New query**.
-2. Apri `schema.sql` da questo pacchetto, copia tutto il contenuto e incollalo nell'editor.
-3. Premi **Run** e verifica che termini senza errori.
-4. In **Authentication → Providers / Sign In** disabilita la registrazione pubblica (Allow new users to sign up), così gli account saranno invitati dal responsabile e non creati liberamente.
+1. Prima di tutto fai un backup del database da Supabase.
+2. Apri **Supabase → SQL Editor → New query**.
+3. Apri `upgrade.sql`, copia tutto il contenuto e premi **Run**. Questo aggiunge i campi categoria, il tipo evento e la tabella risultati con le policy RLS.
+4. Verifica che `config.js` contenga il Project URL e la chiave pubblica/anon del tuo progetto. Non inserire mai `service_role`.
+5. Carica i file aggiornati su GitHub mantenendo `index.html` e `config.js` nella radice del progetto.
+6. Cloudflare Pages eseguirà il nuovo deploy dopo il push su `main`.
 
-## 3. Crea il primo account tecnico
+**Importante:** il file `upgrade.sql` è destinato a un database che contiene già le tabelle della versione precedente (`profiles`, `events`, `parent_links` e le tabelle delle funzioni già presenti). Non eseguirlo su un progetto Supabase vuoto.
 
-1. In Supabase apri **Authentication → Users → Add user → Create new user** oppure invita il tuo indirizzo email.
-2. Usa un indirizzo email controllato da te e imposta una password robusta. Se Supabase richiede conferma email, completa la procedura.
-3. In **Authentication → Users**, copia l'UUID del tuo account.
-4. Torna in **SQL Editor** ed esegui, sostituendo l'UUID:
+## Installazione da zero
+
+Per una nuova installazione, esegui `schema.sql` in Supabase SQL Editor. Poi:
+1. Configura `config.js` con Project URL e chiave pubblica.
+2. Disabilita la registrazione pubblica in Supabase Authentication.
+3. Crea/invita il primo utente da Authentication → Users.
+4. Promuovi il primo utente a tecnico dal SQL Editor:
 
 ```sql
 update public.profiles
-set role = 'coach', display_name = 'Tecnico TSN Bari'
-where id = 'INCOLLA-QUI-UUID-DEL-TUO-ACCOUNT';
+set role='coach', display_name='Tecnico TSN Bari'
+where id='UUID-DEL-TECNICO';
 ```
 
-Il trigger crea automaticamente il profilo base al momento della creazione dell'utente. Il primo account deve essere promosso a `coach` da SQL Editor: non esiste una registrazione pubblica che possa autoassegnarsi il ruolo di tecnico.
+5. Invita gli atleti e i genitori da Authentication → Users. Per i genitori imposta il ruolo `parent` dal pannello o tramite SQL; il tecnico potrà poi collegarli agli atleti da Gestione squadra.
 
-## 4. Configura l'app
+## Creazione di una gara e inserimento dei punteggi
 
-Apri `config.js` e sostituisci i due valori segnaposto:
+1. Il tecnico apre **Calendario**, seleziona il tipo evento **Gara**, inserisce titolo, data e luogo e salva.
+2. L'atleta apre **Risultati** e sceglie la gara dal calendario.
+3. Seleziona la specialità proposta per la propria categoria.
+4. Inserisce il punteggio di ogni serie. Il totale si aggiorna automaticamente.
+5. Salva. In seguito può selezionare **Modifica serie** per correggere liberamente i propri valori.
 
-```js
-window.TSN_CONFIG = {
-  url: "https://IL-TUO-PROJECT-REF.supabase.co",
-  anonKey: "LA-TUA-CHIAVE-ANON-PUBLIC"
-};
-```
+Le gare passate restano selezionabili nello storico e per l'inserimento dei risultati.
 
-La chiave anon/public è destinata al client. **Non usare la service_role key.** Le policy RLS in `schema.sql` sono essenziali: non pubblicare l'app se le tabelle non hanno RLS attiva.
+## Pubblicazione Cloudflare Pages
 
-## 5. Pubblica il codice su GitHub
+- Framework preset: `None` / `No framework`.
+- Build command: nessuno (oppure `exit 0` se richiesto dalla dashboard).
+- Build output directory: `/` oppure `.` secondo la dashboard.
+- I file statici devono rimanere nella radice pubblicata.
 
-1. Vai su <https://github.com/> e crea un account.
-2. Crea un repository nuovo chiamato `tsn-bari-shooting-team`.
-3. Imposta il repository come **Public** per renderlo open source.
-4. Carica i file e le cartelle contenuti in questa directory (non caricare il file ZIP come unico file): `index.html`, `config.js`, `schema.sql`, `README.md`, `LICENSE`, `manifest.webmanifest`, `sw.js`, `icon.svg`.
-5. Verifica che `index.html` sia nella radice del repository.
-6. Per una licenza open source permissiva è incluso il file MIT `LICENSE`. Puoi cambiarla se il titolare del progetto preferisce un'altra licenza.
+## Sicurezza e privacy
 
-## 6. Pubblica su Cloudflare Pages
+- Le chiavi `service_role`, password e token non devono mai essere pubblicati.
+- La chiave pubblica/anon in `config.js` è utilizzabile nel browser; la protezione dei dati dipende dalle policy RLS.
+- Le policy consentono all'atleta di leggere e modificare solo i propri risultati; il genitore collegato può consultarli; il tecnico può consultarli tutti. La scrittura dei risultati è riservata all'atleta.
+- Gli account dei minori vanno gestiti secondo le procedure dell'associazione e con le autorizzazioni dei genitori/tutori.
+- Prima dell'uso reale, verifica informativa privacy, base giuridica, autorizzazioni, tempi di conservazione e trattamento dei dati dei minori.
+- Esegui backup periodici. I piani gratuiti possono avere limiti e condizioni che cambiano nel tempo.
 
-1. Vai su <https://dash.cloudflare.com/> e crea un account.
-2. Apri **Workers & Pages → Create application → Pages → Connect to Git** (la dicitura può variare).
-3. Collega GitHub e seleziona `tsn-bari-shooting-team`.
-4. Configura:
-   - Production branch: `main`
-   - Framework preset: `None` / `No framework`
-   - Build command: `exit 0` (oppure nessun comando se la dashboard lo consente)
-   - Build output directory: `/` oppure `.` secondo il formato richiesto dalla dashboard
-5. Avvia il deploy. Cloudflare assegnerà un indirizzo `https://NOME-PROGETTO.pages.dev`.
-6. Ogni modifica inviata al branch `main` di GitHub avvierà un nuovo deploy.
+## Verifiche prima della messa online
 
-Segui la guida ufficiale: <https://developers.cloudflare.com/pages/framework-guides/deploy-anything/>.
-
-## 7. Configura gli account dei ragazzi e dei genitori
-
-Per ogni persona:
-
-1. Il tecnico apre Supabase → Authentication → Users → **Invite user**.
-2. Inserisce l'indirizzo email del genitore/tutore o l'indirizzo approvato per l'account dell'atleta. Per i minori, preferisci la gestione tramite genitore/tutore e rispetta le procedure dell'associazione.
-3. Il trigger crea un profilo con ruolo `athlete` predefinito.
-4. Per un account genitore, dopo aver copiato l'UUID dell'utente, il tecnico esegue:
-
-```sql
-update public.profiles set role = 'parent', display_name = 'Nome Genitore'
-where id = 'UUID-ACCOUNT-GENITORE';
-```
-
-5. Per aggiornare il nome e la specialità dell'atleta, il tecnico può usare l'area **Gestione squadra** nell'app. I collegamenti genitore-atleta si creano dalla stessa area.
-6. Se l'account genitore non compare nel menu, ricarica l'app dopo aver completato il suo invito e il primo accesso.
-
-## 8. Test obbligatori prima dell'uso reale
-
-Crea almeno tre account di prova (tecnico, atleta, genitore) e verifica:
-
-- Il tecnico pubblica una sfida e l'atleta la vede dopo il refresh.
-- L'atleta invia il completamento; solo il tecnico può approvarlo.
-- Gli XP vengono aggiunti una sola volta all'approvazione.
-- L'atleta vede solo i propri progressi e achievement.
-- Il genitore vede solo i dati dell'atleta collegato.
-- Le note riservate sono visibili solo al tecnico.
-- Un atleta non può pubblicare avvisi, modificare ruoli o assegnare XP.
-- Un genitore non può vedere i dati di altri atleti.
-
-Non inserire i dati reali dei minori finché questi test non sono superati. Chiedi al responsabile della sezione/associazione di verificare informativa privacy, base giuridica, autorizzazioni dei genitori, tempi di conservazione e trattamento delle immagini. Il repository è pubblico, ma **il database e i dati degli utenti non lo sono**.
-
-## Funzioni attualmente incluse
-
-- Login e recupero password tramite Supabase Auth.
-- Ruoli `coach`, `athlete`, `parent`.
-- Profilo atleta con specialità.
-- Sfide pubblicate dal tecnico e invio completamento da parte dell'atleta.
-- Approvazione/rifiuto del tecnico con attribuzione transazionale degli XP.
-- Achievement individuali e registro XP.
-- Calendario degli allenamenti.
-- Bacheca moderata, pubblicabile dal tecnico.
-- Note private del tecnico.
-- Collegamento genitore-atleta.
-- PWA installabile; la consultazione e le modifiche richiedono connessione internet.
-
-## Limiti noti della prima release
-
-- La creazione/invito degli account si esegue dal pannello Supabase, non dall'app.
-- Le notifiche push non sono incluse.
-- La bacheca non è una chat: le pubblicazioni sono solo del tecnico per scelta di sicurezza.
-- La risposta RSVP agli allenamenti e il caricamento di foto/video non sono inclusi.
-- La pagina progressi mostra i dati XP e i riconoscimenti registrati; non raccoglie automaticamente punteggi tecnici da bersaglio elettronico.
-- Per continuità operativa servono backup periodici: il piano gratuito non include backup automatici giornalieri.
-
-## Sicurezza e segreti
-
-- Non condividere password, token o chiavi `service_role`.
-- La chiave anon/public in `config.js` è pubblica per definizione: la sicurezza dipende da RLS e dalle policy SQL.
-- Non caricare nomi completi, date di nascita, fotografie o risultati personali nel repository GitHub.
-- Non usare account condivisi tra più ragazzi.
-- Revoca gli account non più necessari dal pannello Supabase.
+Esegui i test con account separati tecnico, atleta e genitore:
+- Il tecnico crea un evento di tipo Gara.
+- L'atleta vede la gara nella tendina Risultati.
+- Carabina: inserimento serie con decimali e somma automatica.
+- Pistola: inserimento serie con numeri interi e somma automatica.
+- L'atleta salva, ricarica la pagina e ritrova il risultato.
+- L'atleta modifica una serie e il totale si aggiorna.
+- Il genitore collegato vede il risultato senza poterlo modificare.
+- Il tecnico vede i risultati di tutta la squadra.
+- Un atleta non può leggere o modificare i risultati di un altro atleta.
