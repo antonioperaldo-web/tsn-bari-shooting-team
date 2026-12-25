@@ -108,3 +108,8 @@ Nel pannello Supabase apri **Authentication → URL Configuration** e imposta:
 - **Redirect URLs**: aggiungi `https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/**` (oppure, se il pannello non accetta il carattere jolly, aggiungi l'URL esatto `https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/`).
 
 Il link di recupero deve tornare al dominio pubblico del sito, non a `localhost`. Dopo aver salvato queste impostazioni, richiedi nuovamente l'email di recupero password.
+
+
+## Correzione permessi e ruoli (bugfix)
+
+Prima di usare la gestione squadra, apri Supabase → SQL Editor ed esegui tutto il file `fix-permessi-ruoli.sql`. La correzione assegna al tecnico i permessi RLS necessari per leggere e aggiornare i profili, salvare le categorie e assegnare i ruoli Tecnico/Atleta/Genitore. Non modifica password o dati degli atleti. Dopo l'esecuzione, esci e rientra nel sito.
