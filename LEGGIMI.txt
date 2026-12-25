@@ -1,0 +1,47 @@
+TSN BARI SHOOTING TEAM - PACCHETTO AGGIORNATO
+
+CONTENUTO
+- index.html: applicazione aggiornata; mantiene calendario interno, risultati, progressi, missioni, classifica XP, bacheca e gestione squadra.
+- AGGIORNAMENTO_SUPABASE.sql: aggiunge ends_at agli eventi e birth_date ai profili, se non sono già presenti.
+- AGGIORNAMENTO_FINALE_SUPABASE.sql: corregge registrazione presenze e partecipazioni, permessi del tecnico, classifica XP e reazioni bacheca.
+- supabase/functions/create-member/index.ts: funzione protetta per creare dal sito l'utente e il relativo profilo.
+- supabase/config.toml: configurazione della funzione create-member.
+- sw.js: vecchio service worker, ora impostato per disregistrarsi e rimuovere la cache legacy.
+
+MODIFICHE RICHIESTE
+1. Rimosso il quiz.
+2. Rimossi notifiche e avvisi interni, notifiche push, feed ICS e sincronizzazione/abbonamento del calendario esterno.
+3. Il calendario normale dentro il sito resta attivo: gli eventi vengono letti dalla tabella events di Supabase.
+4. Il tecnico può modificare o eliminare le sfide, modificare o eliminare le comunicazioni e modificare o eliminare gli eventi.
+5. Aggiunto il pulsante “Ho partecipato” con registrazione tramite funzione SQL protetta; il tecnico visualizza il nome dell'atleta, l'attività e la data.
+6. “Conferma presenza” usa una funzione SQL protetta e supporta sia l'atleta sia il genitore collegato.
+7. Aggiunta la creazione di account direttamente dal sito, nell'area Gestione squadra.
+8. Confermate C10Sp e P10Sp; sono mantenute le specialità già presenti. Allievi: 30 colpi per qualsiasi specialità; Ragazzi: 60 colpi per qualsiasi specialità.
+
+INSTALLAZIONE
+A. SUPABASE
+1. Apri il progetto Supabase corretto.
+2. Vai in SQL Editor.
+3. Esegui AGGIORNAMENTO_SUPABASE.sql se non era già stato eseguito.
+4. Esegui AGGIORNAMENTO_FINALE_SUPABASE.sql una sola volta. Lo script è ripetibile e non cancella i dati già presenti.
+5. Vai in Edge Functions e crea una funzione chiamata esattamente create-member.
+6. Incolla il contenuto di supabase/functions/create-member/index.ts e pubblica la funzione.
+7. Disattiva “Verify JWT” per questa funzione, perché la funzione verifica il token dell'utente al suo interno e controlla che il chiamante sia un tecnico. Non inserire mai la service role key nel codice del sito: Supabase la rende disponibile all'ambiente server della Edge Function.
+
+B. GITHUB
+1. Estrai questo ZIP.
+2. Sostituisci nel repository i file omonimi mantenendo le cartelle.
+3. Carica la cartella supabase/functions/create-member e il file supabase/config.toml.
+4. NON eliminare e NON sovrascrivere config.js: deve restare quello già presente nel tuo progetto, con URL e anon key attuali.
+5. Non caricare i vecchi file delle funzioni push-dispatch, push-config e calendar-feed. Non sono più utilizzati.
+6. Attendi il completamento della pubblicazione GitHub Pages/hosting e ricarica il sito.
+
+CREAZIONE MEMBRI
+Il tecnico accede a Gestione squadra → Aggiungi un nuovo membro. Inserisce nome, email, password iniziale, ruolo e disciplina. L'account viene creato in Supabase Auth e il profilo viene inserito automaticamente. La funzione è protetta: solo un account con ruolo coach può usarla.
+
+NOTE IMPORTANTI
+- La creazione account dal sito richiede che la Edge Function create-member sia stata pubblicata correttamente.
+- Le presenze e le partecipazioni richiedono l'esecuzione di AGGIORNAMENTO_FINALE_SUPABASE.sql. Se non è stata eseguita, i pulsanti restituiranno un errore SQL.
+- Il calendario è solo quello interno al sito. Non aggiorna il Calendario nativo di iPhone o Android.
+- Non vengono cancellate le vecchie tabelle relative a notifiche o calendari esterni: restano nel database per non eliminare dati preesistenti, ma la nuova interfaccia non le utilizza.
+- Conserva una copia del repository e del database prima di sostituire i file. Lo script SQL non esegue DROP di tabelle e non cancella righe esistenti.
