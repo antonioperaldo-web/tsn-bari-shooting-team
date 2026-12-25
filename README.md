@@ -98,3 +98,13 @@ Esegui i test con account separati tecnico, atleta e genitore:
 - Il genitore collegato vede il risultato senza poterlo modificare.
 - Il tecnico vede i risultati di tutta la squadra.
 - Un atleta non può leggere o modificare i risultati di un altro atleta.
+
+
+## Configurazione recupero password (Cloudflare Workers)
+
+Nel pannello Supabase apri **Authentication → URL Configuration** e imposta:
+
+- **Site URL**: `https://tsn-bari-shooting-team.antonio-peraldo.workers.dev`
+- **Redirect URLs**: aggiungi `https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/**` (oppure, se il pannello non accetta il carattere jolly, aggiungi l'URL esatto `https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/`).
+
+Il link di recupero deve tornare al dominio pubblico del sito, non a `localhost`. Dopo aver salvato queste impostazioni, richiedi nuovamente l'email di recupero password.

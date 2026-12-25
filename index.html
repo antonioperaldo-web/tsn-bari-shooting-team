@@ -37,7 +37,13 @@
       <label>Password</label><input id="password" class="field" type="password" autocomplete="current-password" required>
       <button class="btn" style="width:100%" type="submit">Accedi</button>
     </form>
-    <button id="forgotBtn" class="btn light" style="width:100%;margin-top:8px">Ho dimenticato la password</button>
+    <button id="forgotBtn" class="btn light" style="width:100%;margin-top:8px" type="button">Ho dimenticato la password</button>
+    <form id="resetForm" class="hidden">
+      <p class="muted">Scegli una nuova password per il tuo account.</p>
+      <label>Nuova password</label><input id="newPassword" class="field" type="password" autocomplete="new-password" minlength="8" required>
+      <label>Conferma nuova password</label><input id="confirmPassword" class="field" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn" style="width:100%" type="submit">Salva nuova password</button>
+    </form>
     <p id="authMsg" class="muted" role="status"></p>
     <p class="small muted">Gli account sono creati e invitati dal responsabile. La registrazione pubblica è disabilitata.</p>
   </div>
@@ -209,39 +215,53 @@ function dateOnly(v){return v?new Date(v).toLocaleDateString("it-IT"):""}
 function isCoach(){return profile?.role==="coach"}
 function isParent(){return profile?.role==="parent"}
 function currentAthleteId(){return (isParent()||isCoach())?activeAthlete:profile?.id}
-function showAuth(msg=""){ $("app").classList.add("hidden");$("auth").classList.remove("hidden");$("authMsg").textContent=msg}
+const SITE_URL="https://tsn-bari-shooting-team.antonio-peraldo.workers.dev";
+function showAuth(msg=""){
+ $("app").classList.add("hidden");$("auth").classList.remove("hidden");
+ $("loginForm").classList.remove("hidden");$("forgotBtn").classList.remove("hidden");$("resetForm").classList.add("hidden");
+ $("authMsg").textContent=msg;
+}
+function showPasswordReset(msg=""){
+ $("app").classList.add("hidden");$("auth").classList.remove("hidden");
+ $("loginForm").classList.add("hidden");$("forgotBtn").classList.add("hidden");$("resetForm").classList.remove("hidden");
+ $("authMsg").textContent=msg;
+}
 function showApp(){ $("auth").classList.add("hidden");$("app").classList.remove("hidden")}
 async function init(){
- if(!window.supabase||!window.TSN_CONFIG||!TSN_CONFIG.url||!TSN_CONFIG.anonKey||TSN_CONFIG.anonKey.includes("https://dronqjxcdpdglfsmllxy.supabase.co")){showAuth("Configurazione non completata. Segui il README per inserire URL e chiave pubblica Supabase in config.js.");$("loginForm").classList.add("hidden");$("forgotBtn").classList.add("hidden");return}
- sb=window.supabase.createClient(TSN_CONFIG.url,TSN_CONFIG.anonKey);
- const {data:{session:s}}=await sb.auth.getSession();session=s;
- sb.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){profile=null;showAuth()}else setTimeout(loadApp,0)});
+ if(!window.supabase||!window.TSN_CONFIG||!TSN_CONFIG.url||!TSN_CONFIG.anonKey){showAuth("Configurazione Supabase non completata. Verifica URL e chiave pubblica in config.js.");$("loginForm").classList.add("hidden");$("forgotBtn").classList.add("hidden");return}
+ sb=window.supabase.createClient(TSN_CONFIG.url,TSN_CONFIG.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ const {data:{session:s},error}=await sb.auth.getSession();
+ if(error){showAuth("Errore di autenticazione: "+error.message);return}
+ session=s;
+ sb.auth.onAuthStateChange((event,newSession)=>{
+  session=newSession;
+  if(event==="PASSWORD_RECOVERY"){profile=null;showPasswordReset();return}
+  if(!newSession){profile=null;showAuth()}
+  else if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED")setTimeout(()=>loadApp(),0);
+ });
+ const hashParams=new URLSearchParams(location.hash.replace(/^#/ ,""));
+ const queryParams=new URLSearchParams(location.search);
+ const recoveryLink=hashParams.get("type")==="recovery"||queryParams.get("type")==="recovery";
+ if(recoveryLink){showPasswordReset();return}
  if(session)await loadApp();else showAuth();
 }
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("authMsg").textContent="Accesso in corso…";const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});$("authMsg").textContent=error?error.message:"Accesso riuscito."});
-$("forgotBtn").onclick = async () => {
-  if (!sb) return;
-
-  const email = $("email").value.trim();
-
-  if (!email) {
-    $("authMsg").textContent = "Inserisci prima la tua email.";
-    return;
-  }
-
-  $("authMsg").textContent = "Invio richiesta in corso...";
-
-  const { error } = await sb.auth.resetPasswordForEmail(email, {
-    redirectTo: "https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/"
-  });
-
-  $("authMsg").textContent = error
-    ? "Errore: " + error.message
-    : "Se l'indirizzo è registrato riceverai le istruzioni per reimpostare la password.";
-};
-$("logoutBtn").onclick=async()=>{await sb.auth.signOut();showAuth()};
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();if(!sb)return;$("authMsg").textContent="Accesso in corso…";const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)$("authMsg").textContent="Errore: "+error.message});
+$("forgotBtn").onclick=async()=>{if(!sb)return;const email=$("email").value.trim();if(!email)return $("authMsg").textContent="Inserisci prima la tua email.";$("authMsg").textContent="Invio richiesta in corso…";const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL+"/"});$("authMsg").textContent=error?"Errore: "+error.message:"Se l'indirizzo è registrato riceverai un'email con il collegamento per impostare una nuova password."};
+$("resetForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!sb)return;
+ const p1=$("newPassword").value,p2=$("confirmPassword").value;
+ if(p1.length<8){$("authMsg").textContent="La password deve contenere almeno 8 caratteri.";return}
+ if(p1!==p2){$("authMsg").textContent="Le due password non coincidono.";return}
+ $("authMsg").textContent="Salvataggio della nuova password…";
+ const {error}=await sb.auth.updateUser({password:p1});
+ if(error){$("authMsg").textContent="Errore: "+error.message;return}
+ await sb.auth.signOut();session=null;profile=null;
+ $("newPassword").value="";$("confirmPassword").value="";
+ showAuth("Password aggiornata correttamente. Ora puoi accedere con la nuova password.");
+});
+$("logoutBtn").onclick=async()=>{if(sb)await sb.auth.signOut();session=null;profile=null;showAuth()};
 async function loadApp(){
- if(!session)return showAuth();
+ if(!session||!session.user){profile=null;return showAuth("Accedi per visualizzare la squadra.");}
  const {data:p,error}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();
  if(error||!p){return showAuth("Profilo non configurato. Chiedi al tecnico di verificare il tuo account.");}
  profile=p;activeAthlete=profile.role==="athlete"?profile.id:null;
