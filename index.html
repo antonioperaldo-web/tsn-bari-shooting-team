@@ -92,7 +92,11 @@
   <button id="saveScore" class="btn" style="width:100%">Salva risultato</button>
   <p class="small muted">Il risultato è associato all'evento selezionato. La modifica aggiorna il risultato esistente senza crearne un duplicato.</p>
  </div>
- <div id="scoreCoachHint" class="notice hidden">Il tecnico può consultare i risultati inseriti dagli atleti. La compilazione e la modifica delle serie restano riservate all'atleta.</div>
+ <div id="scoreCoachHint" class="notice hidden">Il tecnico può consultare tutti i risultati, aprire la scheda di ogni atleta e confrontare l'andamento della squadra.</div>
+ <div id="coachResultsPanel" class="hidden">
+  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Quadro generale squadra</h3><div id="teamResultsSummary" class="grid"></div><div id="teamResultsOverview" style="margin-top:10px"></div></div>
+  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Scheda individuale atleta</h3><label>Seleziona atleta</label><select id="coachResultAthlete" class="field"></select><div id="coachAthleteSummary" style="margin-top:12px"></div><div id="coachAthleteResults"></div></div>
+ </div>
  <div class="sectionhead"><h3>Storico risultati</h3><span class="muted" id="scoreCount">0 risultati</span></div>
  <div id="scoreList"></div>
 </section>
@@ -375,6 +379,28 @@ window.editScore=async(eventId,code)=>{
  go("scores");$("scoreEvent").value=eventId;$("scoreSpecialty").value=code;await loadExistingScore();
  document.getElementById("scoreEntry").scrollIntoView({behavior:"smooth",block:"start"});
 };
+function renderCoachResults(){
+ const panel=$("coachResultsPanel"); if(!panel)return;
+ panel.classList.toggle("hidden",!isCoach()); if(!isCoach())return;
+ const athletes=(people||[]).filter(p=>p.role==="athlete"),selector=$("coachResultAthlete"),previous=selector.value;
+ selector.innerHTML=athletes.map(a=>`<option value="${a.id}">${esc(a.display_name||"Atleta")}</option>`).join("")||'<option value="">Nessun atleta</option>';
+ if(athletes.some(a=>a.id===previous))selector.value=previous;
+ const rows=cache.results||[],unique=new Set(rows.map(r=>r.athlete_id)).size,avg=rows.length?rows.reduce((n,r)=>n+Number(r.total||0),0)/rows.length:0;
+ $("teamResultsSummary").innerHTML=`<div class="card"><div class="muted">Atleti con risultati</div><b style="font-size:23px">${unique}</b></div><div class="card"><div class="muted">Risultati registrati</div><b style="font-size:23px">${rows.length}</b></div><div class="card"><div class="muted">Media punteggi</div><b style="font-size:23px">${avg.toFixed(1)}</b></div>`;
+ const grouped=athletes.map(a=>({a,rs:rows.filter(r=>r.athlete_id===a.id)})).sort((x,y)=>y.rs.length-x.rs.length);
+ $("teamResultsOverview").innerHTML=grouped.map(({a,rs})=>`<div class="item"><div class="itemmain"><b>${esc(a.display_name||"Atleta")}</b><small>${rs.length} risultati · ${esc(a.discipline||"Specialità non indicata")}</small></div><b>${rs.length?Math.max(...rs.map(r=>Number(r.total)||0)).toFixed(1):"—"}</b><button class="btn light smallbtn" onclick="selectCoachAthlete('${a.id}')">Apri scheda</button></div>`).join("")||'<div class="empty">Nessun atleta registrato.</div>';
+ renderCoachAthleteCard();
+}
+function renderCoachAthleteCard(){
+ if(!isCoach())return;
+ const id=$("coachResultAthlete")?.value,athlete=(people||[]).find(p=>p.id===id),rows=(cache.results||[]).filter(r=>r.athlete_id===id);
+ $("coachAthleteSummary").innerHTML=athlete?`<div class="grid"><div class="card"><div class="muted">Atleta</div><b>${esc(athlete.display_name||"Atleta")}</b></div><div class="card"><div class="muted">Risultati</div><b>${rows.length}</b></div><div class="card"><div class="muted">Miglior punteggio</div><b>${rows.length?Math.max(...rows.map(r=>Number(r.total)||0)).toFixed(1):"—"}</b></div></div>`:'<div class="empty">Seleziona un atleta.</div>';
+ $("coachAthleteResults").innerHTML=rows.length?rows.map(r=>`<div class="item"><div class="itemmain"><b>${esc(r.specialty_name||r.specialty_code)} · ${Number(r.total||0).toFixed(r.is_decimal?1:0)}</b><small>${esc(r.events?.title||"Gara")} · ${dateOnly(r.events?.starts_at||r.created_at)} · ${esc(r.category||"Categoria non indicata")}</small><small>${(Array.isArray(r.series)?r.series:[]).map((v,i)=>`S${i+1}: ${v}`).join(" · ")}</small></div></div>`).join(""):'<div class="empty">Questo atleta non ha ancora inserito risultati.</div>';
+}
+window.selectCoachAthlete=id=>{const el=$("coachResultAthlete");if(el){el.value=id;renderCoachAthleteCard();}};
+$("coachResultAthlete")?.addEventListener("change",renderCoachAthleteCard);
+window.openEventResult=async eventId=>{if(profile?.role!=="athlete")return;go("scores");setupScoreForm();$("scoreEvent").value=eventId;await loadExistingScore();$("scoreEntry").scrollIntoView({behavior:"smooth",block:"start"});};
+
 async function refreshAll(){
  const [ch,ev,po]=await Promise.all([
  sb.from("challenges").select("*").eq("is_active",true).order("created_at",{ascending:false}),
@@ -410,6 +436,7 @@ async function refreshAll(){
  render();
  setupScoreForm();
  renderResults();
+ renderCoachResults();
  if(profile?.role==="athlete")await loadExistingScore();
 }
 function go(page){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===page));document.querySelectorAll(".nav button[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===page));if(page==="admin"&&!isCoach())return go("home")}
@@ -425,7 +452,7 @@ function render(){
  $("homePosts").innerHTML=cache.posts.slice(0,2).map(postHTML).join("")||'<div class="empty">Nessuna comunicazione.</div>';
  $("challengeList").innerHTML=cache.challenges.map(c=>{const sub=cache.submissions.find(s=>s.challenge_id===c.id);return `<div class="card listcard"><div class="listtop"><div><span class="pill green">Attiva</span><h3 style="margin:8px 0 4px">${esc(c.title)}</h3></div><span class="pill gold">+${c.xp_reward} XP</span></div><p class="tagline">${esc(c.description)}</p><div class="listtop"><small class="muted">${c.discipline==="all"?"Tutti":c.discipline==="pistol"?"Pistola":"Carabina"}${c.due_at?" · Scadenza "+dateOnly(c.due_at):""}</small>${isCoach()?"":`<button class="btn smallbtn" ${sub?"disabled":""} onclick="submitChallenge('${c.id}')">${sub?(sub.status==="approved"?"Completata":sub.status==="submitted"?"In verifica":"Riprova"):"Invia completamento"}</button>`}</div></div>`}).join("")||'<div class="empty">Nessuna sfida attiva.</div>';
  $("achievementList").innerHTML=cache.achievements.map(a=>`<div class="card listcard"><div class="item"><div class="ico">🏅</div><div class="itemmain"><b>${esc(a.name)}</b><small>${esc(a.description||"Riconoscimento del tecnico")} · ${dateOnly(a.created_at)}</small></div><span class="pill gold">+${a.xp_reward} XP</span></div></div>`).join("")||'<div class="empty">I tuoi prossimi traguardi appariranno qui.</div>';
- $("calendarList").innerHTML=cache.events.map(e=>`<div class="card listcard"><div class="listtop"><div><span class="pill">${fmt(e.starts_at)}</span> <span class="pill ${e.event_type==="competition"?"gold":"green"}">${e.event_type==="competition"?"Gara":"Allenamento"}</span><h3 style="margin:8px 0 3px">${esc(e.title)}</h3><div class="muted">${esc(e.location||"TSN Bari")}</div></div><div class="ico">📅</div></div><p class="tagline">${esc(e.description||"")}</p>${isCoach()?`<div class="inline"><button class="btn light smallbtn" onclick="toggleEventType('${e.id}','${e.event_type==="competition"?"training":"competition"}')">${e.event_type==="competition"?"Segna allenamento":"Segna come gara"}</button><button class="btn danger smallbtn" onclick="deleteEvent('${e.id}')">Elimina</button></div>`:""}</div>`).join("")||'<div class="empty">Nessun allenamento in calendario.</div>';
+ $("calendarList").innerHTML=cache.events.map(e=>`<div class="card listcard"><div class="listtop"><div><span class="pill">${fmt(e.starts_at)}</span> <span class="pill ${e.event_type==="competition"?"gold":"green"}">${e.event_type==="competition"?"Gara":"Allenamento"}</span><h3 style="margin:8px 0 3px">${esc(e.title)}</h3><div class="muted">${esc(e.location||"TSN Bari")}</div></div><div class="ico">📅</div></div><p class="tagline">${esc(e.description||"")}</p>${e.event_type==="competition"&&profile?.role==="athlete"?`<button class="btn smallbtn" style="margin-top:8px" onclick="openEventResult('${e.id}')">Inserisci / modifica risultato</button>`:""}${isCoach()?`<div class="inline"><button class="btn light smallbtn" onclick="toggleEventType('${e.id}','${e.event_type==="competition"?"training":"competition"}')">${e.event_type==="competition"?"Segna allenamento":"Segna come gara"}</button><button class="btn danger smallbtn" onclick="deleteEvent('${e.id}')">Elimina</button></div>`:""}</div>`).join("")||'<div class="empty">Nessun allenamento in calendario.</div>';
  $("postList").innerHTML=cache.posts.map(postHTML).join("")||'<div class="empty">Nessuna comunicazione pubblicata.</div>';
  $("progressSummary").innerHTML=`<div class="card"><div class="muted">XP accumulati</div><b style="font-size:23px">${xp}</b></div><div class="card"><div class="muted">Achievement</div><b style="font-size:23px">${cache.achievements.length}</b></div><div class="card"><div class="muted">Sfide inviate</div><b style="font-size:23px">${cache.submissions.length}</b></div><div class="card"><div class="muted">Allenamenti futuri</div><b style="font-size:23px">${cache.events.length}</b></div>`;
  $("xpHistory").innerHTML=cache.ledger.map(x=>`<div class="item"><div class="itemmain"><b>${esc(x.reason)}</b><small>${dateOnly(x.created_at)}</small></div><span class="pill gold">+${x.points} XP</span></div>`).join("")||'<div class="empty">Ancora nessun XP registrato.</div>';

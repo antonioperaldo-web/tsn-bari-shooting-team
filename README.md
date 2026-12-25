@@ -113,3 +113,14 @@ Il link di recupero deve tornare al dominio pubblico del sito, non a `localhost`
 ## Correzione permessi e ruoli (bugfix)
 
 Prima di usare la gestione squadra, apri Supabase → SQL Editor ed esegui tutto il file `fix-permessi-ruoli.sql`. La correzione assegna al tecnico i permessi RLS necessari per leggere e aggiornare i profili, salvare le categorie e assegnare i ruoli Tecnico/Atleta/Genitore. Non modifica password o dati degli atleti. Dopo l'esecuzione, esci e rientra nel sito.
+
+
+## Aggiornamento risultati (25/12/2026)
+
+- L'atleta visualizza tutte le gare del calendario, comprese quelle già concluse, e può inserire o modificare le proprie serie in qualsiasi momento.
+- Ogni gara mostra il pulsante **Inserisci / modifica risultato** per l'atleta.
+- Il tecnico dispone del quadro generale dei risultati della squadra e di una scheda individuale per ciascun atleta, con storico delle gare, serie e punteggi.
+- I risultati sono univoci per atleta + gara + specialità: il salvataggio aggiorna la scheda esistente.
+- La compilazione e la modifica restano riservate all'atleta; il tecnico consulta i risultati.
+
+Per aggiornare un database già esistente, esegui `risultati-coach-migration.sql` in Supabase → SQL Editor. Poi sostituisci i file del repository con quelli di questo pacchetto. Conserva in `config.js` i tuoi valori Supabase già configurati: non sovrascriverli con segnaposto.
