@@ -219,7 +219,26 @@ async function init(){
  if(session)await loadApp();else showAuth();
 }
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("authMsg").textContent="Accesso in corso…";const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});$("authMsg").textContent=error?error.message:"Accesso riuscito."});
-$("forgotBtn").onclick=async()=>{if(!sb)return;const email=$("email").value.trim();if(!email)return $("authMsg").textContent="Inserisci prima la tua email.";const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});$("authMsg").textContent=error?"Errore: "+error.message:"Se l'indirizzo è registrato riceverai le istruzioni."};
+$("forgotBtn").onclick = async () => {
+  if (!sb) return;
+
+  const email = $("email").value.trim();
+
+  if (!email) {
+    $("authMsg").textContent = "Inserisci prima la tua email.";
+    return;
+  }
+
+  $("authMsg").textContent = "Invio richiesta in corso...";
+
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: "https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/"
+  });
+
+  $("authMsg").textContent = error
+    ? "Errore: " + error.message
+    : "Se l'indirizzo è registrato riceverai le istruzioni per reimpostare la password.";
+};
 $("logoutBtn").onclick=async()=>{await sb.auth.signOut();showAuth()};
 async function loadApp(){
  if(!session)return showAuth();
