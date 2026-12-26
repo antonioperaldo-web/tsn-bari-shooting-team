@@ -23,7 +23,19 @@
 .resultseries{font-size:11px;color:var(--muted);line-height:1.6}
 @media(max-width:420px){.seriesgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-@media(min-width:700px){.content{padding:24px 28px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.top{padding:26px 30px}.hero h1{font-size:32px}.authcard{padding:30px}}
+/* Gestione tecnico: righe responsive, controlli senza sovrapposizioni */
+.people-row{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;column-gap:12px;row-gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
+.people-row:last-child{border-bottom:0}
+.people-row .avatar{grid-column:1;grid-row:1}
+.people-main{grid-column:2;min-width:0;width:100%}
+.people-controls{grid-column:2;min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.people-controls .field{min-width:0;width:100%;margin:4px 0 8px}
+.people-meta{grid-column:2;min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.people-meta .field{min-width:0;width:100%;margin:3px 0 7px}
+.people-meta .btn{justify-self:start}
+.people-gender.hidden{display:none!important}
+@media(min-width:560px){.people-meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.people-meta .category-note{grid-column:1/-1}.people-meta .btn{grid-column:1/-1}}
+@media(min-width:700px){.content{padding:24px 28px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.top{padding:26px 30px}.hero h1{font-size:32px}.authcard{padding:30px}.people-row{grid-template-columns:36px minmax(180px,1fr) minmax(280px,1.15fr);align-items:center}.people-row .avatar{grid-column:1;grid-row:1}.people-main{grid-column:2}.people-controls{grid-column:3;grid-template-columns:minmax(0,1fr)}.people-meta{grid-column:3}}
 </style>
 </head>
 <body>
@@ -113,7 +125,7 @@
 <script src="./config.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,session=null,profile=null,people=[],activeAthlete=null,peopleSchemaWarning="";
+let sb=null,session=null,profile=null,people=[],activeAthlete=null;
 
 let cache={challenges:[],events:[],posts:[],achievements:[],ledger:[],submissions:[],notes:[],links:[],results:[],attendance:[]};
 
@@ -273,38 +285,7 @@ async function loadApp(){
  $("subwelcome").textContent=profile.role==="coach"?"Gestisci il percorso della squadra.":profile.role==="parent"?"Segui attività e traguardi del percorso sportivo.":"Ogni allenamento è un passo avanti.";
  $("adminNav").classList.toggle("hidden",!isCoach());
  ["coachChallenge","coachAchievement","coachCalendar","coachNotes","coachPost","reviewSubmissions"].forEach(id=>$(id).classList.toggle("hidden",!isCoach()));
- if(isCoach()){
-  // Prima prova i campi completi. Se manca una colonna facoltativa (es. birth_date),
-  // ripiega sui campi fondamentali così gli account restano visibili al tecnico.
-  const fullResult=await sb.from("profiles")
-   .select("id,display_name,role,discipline,gender,birth_year,birth_date,category")
-   .order("display_name",{ascending:true});
-  let peopleRows=fullResult.data;
-  peopleSchemaWarning="";
-  if(fullResult.error){
-   console.warn("Lettura profili completa non riuscita; provo i campi essenziali:",fullResult.error);
-   const basicResult=await sb.from("profiles")
-    .select("id,display_name,role")
-    .order("display_name",{ascending:true});
-   if(basicResult.error){
-    console.error("Errore caricamento utenti Supabase:",basicResult.error);
-    people=[];
-    $("peopleList").innerHTML='<div class="empty">Impossibile caricare gli utenti: '+esc(basicResult.error.message)+'</div>';
-    ["achAthlete","noteAthlete","linkAthleteSelect","parentSelect"].forEach(id=>{if($(id))$(id).innerHTML='<option value="">Lista non disponibile</option>'});
-    $("linkParent").disabled=true;
-   }else{
-    peopleRows=(basicResult.data||[]).map(p=>({...p,discipline:null,gender:null,birth_year:null,birth_date:null,category:null}));
-    peopleSchemaWarning='<div class="notice" style="margin-bottom:10px">Gli account sono stati caricati. Per salvare la data di nascita e calcolare la categoria, esegui una sola volta il file SQL di aggiornamento profili.</div>';
-    people=peopleRows;
-    populatePeople();
-   }
-  }else{
-   people=peopleRows||[];
-   populatePeople();
-  }
-  activeAthlete=people.find(x=>x.role==="athlete")?.id||null;
-  if(activeAthlete && $("noteAthlete"))$("noteAthlete").value=activeAthlete;
- }
+ if(isCoach()){const {data}=await sb.from("profiles").select("id,display_name,role,discipline,gender,birth_year,birth_date,category").order("display_name");people=data||[];populatePeople();activeAthlete=people.find(x=>x.role==="athlete")?.id||null;if(activeAthlete && $("noteAthlete"))$("noteAthlete").value=activeAthlete;}
  if(isParent()){const {data}=await sb.from("parent_links").select("athlete_id,profiles!parent_links_athlete_id_fkey(id,display_name)").eq("parent_id",profile.id);cache.links=data||[];activeAthlete=cache.links[0]?.athlete_id||null;$("childSwitch").classList.toggle("hidden",cache.links.length===0);$("childSelect").innerHTML=cache.links.map(l=>`<option value="${l.athlete_id}">${esc(l.profiles?.display_name||"Atleta")}</option>`).join("");if(activeAthlete)$("childSelect").value=activeAthlete}else{$("childSwitch").classList.add("hidden")}
  await refreshAll();showApp();go("home");
 }
@@ -314,7 +295,7 @@ function populatePeople(){
  ["achAthlete","noteAthlete","linkAthleteSelect"].forEach(id=>{if($(id))$(id).innerHTML=opts(athletes,"Atleta")});
  $("parentSelect").innerHTML=opts(parents,"Genitore");
  $("linkParent").disabled=!parents.length||!athletes.length;
- $("peopleList").innerHTML=peopleSchemaWarning+people.map(p=>`<div class="item"><div class="avatar">${esc((p.display_name||"?").slice(0,1).toUpperCase())}</div><div class="itemmain"><b>${esc(p.display_name||"Utente")}</b><small>${roles[p.role]||p.role} · ${esc(p.discipline||"—")}</small><select class="field" style="margin:5px 0" onchange="changeRole('${p.id}',this.value)" ${p.id===profile.id?"disabled":""}><option value="coach" ${p.role==="coach"?"selected":""}>Tecnico</option><option value="athlete" ${p.role==="athlete"?"selected":""}>Atleta</option><option value="parent" ${p.role==="parent"?"selected":""}>Genitore</option></select></div>${p.role==="athlete"?`<div style="min-width:150px;max-width:230px"><label for="birth_${p.id}" class="small">Data di nascita</label><input id="birth_${p.id}" class="field" style="margin:2px 0" type="date" max="${new Date().toISOString().slice(0,10)}" value="${p.birth_date||""}"><button class="btn light smallbtn" onclick="saveAthleteMeta('${p.id}')">Salva data</button><small class="muted">${esc(p.category||"Categoria da calcolare")}</small></div>`:""}</div>`).join("")||'<div class="empty">Nessun profilo restituito da Supabase. Verifica che gli account abbiano una riga in public.profiles e che la policy RLS consenta al tecnico di leggerla.</div>';
+ $("peopleList").innerHTML=people.map(p=>{const birthYear=p.birth_date?Number(p.birth_date.slice(0,4)):Number(p.birth_year)||null;const advanced=birthYear!==null&&birthYear<=2010;return `<div class="people-row"><div class="avatar">${esc((p.display_name||"?").slice(0,1).toUpperCase())}</div><div class="people-main"><b>${esc(p.display_name||"Utente")}</b><small class="muted" style="display:block">${roles[p.role]||p.role} · ${esc(p.discipline||"—")}</small></div><div class="people-controls"><label for="role_${p.id}">Ruolo</label><select id="role_${p.id}" class="field" onchange="changeRole('${p.id}',this.value)" ${p.id===profile.id?"disabled":""}><option value="coach" ${p.role==="coach"?"selected":""}>Tecnico</option><option value="athlete" ${p.role==="athlete"?"selected":""}>Atleta</option><option value="parent" ${p.role==="parent"?"selected":""}>Genitore</option></select></div>${p.role==="athlete"?`<div class="people-meta"><div><label for="birth_${p.id}">Data di nascita</label><input id="birth_${p.id}" class="field" type="date" max="${new Date().toISOString().slice(0,10)}" value="${p.birth_date||""}" onchange="updateAthleteGenderVisibility('${p.id}')"></div><div id="genderWrap_${p.id}" class="people-gender ${advanced?"":"hidden"}"><label for="gender_${p.id}">Sesso (Juniores, Seniores e Master)</label><select id="gender_${p.id}" class="field"><option value="">Seleziona</option><option value="M" ${p.gender==="M"?"selected":""}>Uomo</option><option value="F" ${p.gender==="F"?"selected":""}>Donna</option></select></div><button class="btn light smallbtn" onclick="saveAthleteMeta('${p.id}')">Salva dati</button><small class="muted category-note">${esc(p.category||"Categoria da calcolare")}</small></div>`:""}</div>`}).join("")||'<div class="empty">Nessun profilo disponibile. Verifica gli utenti in Supabase → Authentication → Users.</div>';
 }
 
 window.changeRole=async(id,value)=>{
@@ -327,14 +308,26 @@ window.changeRole=async(id,value)=>{
  await loadApp();
 };
 window.changeDiscipline=async(id,value)=>{const {error}=await sb.from("profiles").update({discipline:value}).eq("id",id);if(error)toast(error.message);else toast("Specialità aggiornata.")};
+window.updateAthleteGenderVisibility=(id)=>{
+ const birthDate=$("birth_"+id)?.value||"";
+ const year=birthDate?Number(birthDate.slice(0,4)):null;
+ const category=categoryFromBirth(year,null);
+ const needsGender=["Juniores","Seniores","Master"].some(name=>category.startsWith(name));
+ const wrap=$("genderWrap_"+id);
+ if(wrap)wrap.classList.toggle("hidden",!needsGender);
+};
 window.saveAthleteMeta=async(id)=>{
  const birthInput=$("birth_"+id),birth_date=birthInput.value||null;
  const birth_year=birth_date?Number(birth_date.slice(0,4)):null;
  if(birth_date&&(birth_year<1900||birth_year>new Date().getFullYear()||birth_date>new Date().toISOString().slice(0,10)))return toast("Inserisci una data di nascita valida.");
+ const categoryBase=categoryFromBirth(birth_year,null);
+ const needsGender=["Juniores","Seniores","Master"].some(name=>categoryBase.startsWith(name));
  const athlete=people.find(p=>p.id===id);
- const category=categoryFromBirth(birth_year,athlete?.gender);
- const {error}=await sb.from("profiles").update({birth_date,birth_year,category}).eq("id",id);
- if(error)toast("Errore nel salvataggio: "+error.message);else{toast("Data di nascita salvata. Categoria: "+(category||"da impostare"));await loadApp()}
+ const gender=needsGender?($("gender_"+id)?.value||null):(athlete?.gender||null);
+ if(needsGender&&!gender)return toast("Seleziona Uomo o Donna per le categorie Juniores, Seniores e Master.");
+ const category=categoryFromBirth(birth_year,gender);
+ const {error}=await sb.from("profiles").update({birth_date,birth_year,gender,category}).eq("id",id);
+ if(error)toast("Errore nel salvataggio: "+error.message);else{toast("Dati atleta salvati. Categoria: "+(category||"da impostare"));await loadApp()}
 };
 $("noteAthlete").addEventListener("change",async e=>{activeAthlete=e.target.value;await refreshAll()});
 $("childSelect").addEventListener("change",async e=>{activeAthlete=e.target.value;await refreshAll()});
