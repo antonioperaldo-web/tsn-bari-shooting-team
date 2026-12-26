@@ -99,6 +99,7 @@
 <section id="calendar" class="page"><div class="sectionhead"><h2>Calendario</h2><span class="pill">Attività squadra</span></div><div id="calendarList"></div><div id="coachCalendar" class="card hidden"><h3 style="margin-top:0">Programma evento</h3><label>Tipo di evento</label><select id="evType" class="field"><option value="training">Allenamento</option><option value="competition">Gara</option></select><label>Attività</label><input id="evTitle" class="field" maxlength="100" placeholder="Titolo evento"><div class="formgrid"><div><label>Data e ora di inizio</label><input id="evDate" class="field" type="datetime-local"></div><div><label>Luogo</label><input id="evLocation" class="field" maxlength="100" value="TSN Bari"></div></div><label>Descrizione</label><textarea id="evDesc" class="field" rows="2" maxlength="700" placeholder="Pistola e carabina · obiettivo..."></textarea><button id="addEvent" class="btn">Aggiungi evento</button></div></section>
 <section id="progress" class="page"><div class="sectionhead"><h2>Progressi</h2><span class="pill green">Percorso personale</span></div><div class="card section-card"><b>🏆 Record personali</b><div id="personalRecords" class="muted" style="margin-top:8px">I tuoi migliori punteggi appariranno qui.</div></div>
 <div class="card section-card"><b>📈 Andamento dei punteggi</b><div class="muted" style="margin-top:4px">Ultimi risultati registrati, dal più vecchio al più recente.</div><div id="scoreTrend"></div></div>
+<div class="card section-card" id="diaryProgressCard"><div class="listtop"><b>📊 Andamento delle valutazioni gara</b><span class="pill">Scala 1–5</span></div><p class="muted" style="margin:4px 0 10px">Confronto delle valutazioni dell’atleta nel tempo. Ogni linea rappresenta un aspetto della prova.</p><div id="diaryProgressCharts"></div></div>
 
 
 <div class="card section-card"><b>Storico XP</b><div id="xpHistory"></div></div><div id="coachNotes" class="card hidden" style="margin-top:12px"><h3 style="margin-top:0">Nota riservata del tecnico</h3><label>Atleta</label><select id="noteAthlete" class="field"></select><textarea id="noteText" class="field" rows="3" maxlength="1500" placeholder="Nota visibile solo al tecnico..."></textarea><button id="saveNote" class="btn">Salva nota privata</button><div id="noteList"></div></div></section>
@@ -125,7 +126,7 @@
     <div><label>Come giudichi la prova?</label><select id="diaryFeeling" class="field"><option value="Ottima">Ottima</option><option value="Buona">Buona</option><option value="Discreta">Discreta</option><option value="Difficile">Difficile</option></select></div>
     <div><label>Come ti sei sentito fisicamente?</label><select id="diaryPhysical" class="field"><option value="In forma">In forma</option><option value="Energico">Energico</option><option value="Nella norma">Nella norma</option><option value="Affaticato">Affaticato</option><option value="Rigido o poco sciolto">Rigido o poco sciolto</option></select></div>
     <div><label>Come ti sei sentito emotivamente?</label><select id="diaryEmotion" class="field"><option value="Tranquillo">Tranquillo</option><option value="Concentrato">Concentrato</option><option value="Motivato">Motivato</option><option value="Agitato">Agitato</option><option value="Sotto pressione">Sotto pressione</option><option value="Frustrato">Frustrato</option><option value="Soddisfatto">Soddisfatto</option></select></div>
-    <div><label>Com'è stata la concentrazione?</label><select id="diaryConcentration" class="field"><option value="Molto alta">Molto alta</option><option value="Buona">Buona</option><option value="Altalenante">Altalenante</option><option value="Bassa">Bassa</option></select></div>
+    <div><label>Com'è stata la concentrazione?</label><select id="diaryConcentration" class="field"><option value="Molto alta">Molto alta</option><option value="Buona">Buona</option><option value="Nella norma">Nella norma</option><option value="Altalenante">Altalenante</option><option value="Bassa">Bassa</option></select></div>
     <div><label>Come valuti l'esecuzione tecnica?</label><select id="diaryExecution" class="field"><option value="Fluida e controllata">Fluida e controllata</option><option value="Regolare">Regolare</option><option value="Discontinua">Discontinua</option><option value="Da migliorare">Da migliorare</option></select></div>
     <div><label>Quale aspetto hai curato maggiormente?</label><select id="diaryFocus" class="field"><option value="Respirazione">Respirazione</option><option value="Mira e puntamento">Mira e puntamento</option><option value="Stabilità e postura">Stabilità e postura</option><option value="Scatto">Scatto</option><option value="Ritmo e gestione del tempo">Ritmo e gestione del tempo</option><option value="Gestione della tensione">Gestione della tensione</option><option value="Costanza tra le serie">Costanza tra le serie</option><option value="Nessun aspetto specifico">Nessun aspetto specifico</option></select></div>
    </div>
@@ -528,8 +529,9 @@ async function refreshAll(){
   const [g,d]=await Promise.all([sb.from("athlete_training_goals").select("*").order("created_at",{ascending:false}),sb.from("athlete_training_diary").select("*").order("training_date",{ascending:false})]);
   if(g.error)console.warn("Obiettivi non caricati:",g.error.message);else cache.goals=g.data||[];
   if(d.error)console.warn("Diario non caricato:",d.error.message);else cache.diary=d.data||[];
- }else if(profile?.role==="athlete"&&aid){
-  const [g,d]=await Promise.all([sb.from("athlete_training_goals").select("*").eq("athlete_id",aid).order("created_at",{ascending:false}),sb.from("athlete_training_diary").select("*").eq("athlete_id",aid).order("training_date",{ascending:false})]);
+ }else if((profile?.role==="athlete"||isParent())&&aid){
+  const goalQuery=profile?.role==="athlete"?sb.from("athlete_training_goals").select("*").eq("athlete_id",aid).order("created_at",{ascending:false}):Promise.resolve({data:[]});
+  const [g,d]=await Promise.all([goalQuery,sb.from("athlete_training_diary").select("*").eq("athlete_id",aid).order("training_date",{ascending:false})]);
   if(g.error)console.warn("Obiettivi non caricati:",g.error.message);else cache.goals=g.data||[];
   if(d.error)console.warn("Diario non caricato:",d.error.message);else cache.diary=d.data||[];
  }
@@ -584,6 +586,51 @@ function scoreChartHTML(sourceRows,title){
  const marks=pts.map((p,i)=>`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#fff" stroke="#b18b3b" stroke-width="3"><title>${dateOnly(p.r.events?.starts_at||p.r.created_at)} · ${p.v.toFixed(1)}</title></circle><text x="${p.x}" y="${Math.max(13,p.y-12)}" text-anchor="middle" font-size="10" font-weight="700" fill="#24465d">${p.v.toFixed(1)}</text><text x="${p.x}" y="${H-13}" text-anchor="middle" font-size="9" fill="#7b8b96">${dateOnly(p.r.events?.starts_at||p.r.created_at).slice(0,5)}</text>`).join("");
  return `<div class="chart-kpis"><div class="chart-kpi">Migliore<b>${best.toFixed(1)}</b></div><div class="chart-kpi">Ultimo<b>${latest.toFixed(1)}</b></div><div class="chart-kpi">Andamento<b>${delta}</b></div></div><div class="score-chart-wrap"><svg class="score-line-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafico ${esc(title)}: andamento dei punteggi">${grid}<defs><linearGradient id="scoreAreaGradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#d8b45b" stop-opacity=".35"/><stop offset="100%" stop-color="#d8b45b" stop-opacity=".02"/></linearGradient></defs><path d="${area}" fill="url(#scoreAreaGradient)"/><path d="${line}" fill="none" stroke="#b18b3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${marks}</svg></div><div class="score-chart-legend"><span>Prove precedenti</span><span>Ultima prova</span></div>`;
 }
+const DIARY_SCORE_MAP={
+ feeling:{"Ottima":5,"Buona":4,"Discreta":3,"Difficile":1},
+ physical:{"In forma":5,"Energico":5,"Nella norma":3,"Affaticato":2,"Rigido o poco sciolto":1},
+ emotion:{"Concentrato":5,"Motivato":5,"Tranquillo":4,"Soddisfatto":4,"Agitato":2,"Sotto pressione":1,"Frustrato":1},
+ concentration:{"Molto alta":5,"Buona":4,"Nella norma":3,"Altalenante":2,"Bassa":1},
+ execution:{"Fluida e controllata":5,"Regolare":4,"Discontinua":2,"Da migliorare":1}
+};
+const DIARY_SERIES=[
+ {key:"feeling",label:"Giudizio prova"},{key:"physical",label:"Condizione fisica"},{key:"emotion",label:"Stato emotivo"},{key:"concentration",label:"Concentrazione"},{key:"execution",label:"Esecuzione tecnica"}
+];
+function diaryScore(row,key){
+ const payload=diaryPayloadFromRow(row),value=key==="feeling"?row.feeling:payload[key];
+ return Object.prototype.hasOwnProperty.call(DIARY_SCORE_MAP[key],value)?DIARY_SCORE_MAP[key][value]:null;
+}
+function diaryProgressChartHTML(rows,title){
+ const ordered=(rows||[]).slice().sort((a,b)=>new Date(a.training_date)-new Date(b.training_date)||new Date(a.created_at)-new Date(b.created_at));
+ if(!ordered.length)return '<div class="empty">Non ci sono ancora valutazioni gara registrate.</div>';
+ const W=720,H=300,L=42,R=18,T=24,B=58,PW=W-L-R,PH=H-T-B;
+ const colors=["#b18b3b","#287b9b","#6b8e63","#9866a8","#d0784d"];
+ const x=i=>ordered.length===1?L+PW/2:L+i*PW/(ordered.length-1);
+ const grid=[1,2,3,4,5].map(v=>{const y=T+(5-v)*PH/4;return `<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="#e5edf2" stroke-dasharray="4 5"/><text x="${L-10}" y="${y+4}" text-anchor="end" font-size="11" fill="#8797a2">${v}</text>`}).join("");
+ const lines=DIARY_SERIES.map((series,si)=>{
+  const pts=ordered.map((row,i)=>({x:x(i),v:diaryScore(row,series.key),row})).filter(p=>p.v!==null);
+  if(!pts.length)return "";
+  const path=pts.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+","+(T+(5-p.v)*PH/4).toFixed(1)).join(" ");
+  const marks=pts.map(p=>`<circle cx="${p.x}" cy="${T+(5-p.v)*PH/4}" r="4.5" fill="#fff" stroke="${colors[si]}" stroke-width="2.5"><title>${esc(series.label)} · ${dateOnly(p.row.training_date)} · ${p.v}/5</title></circle>`).join("");
+  return `<path d="${path}" fill="none" stroke="${colors[si]}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>${marks}`;
+ }).join("");
+ const labels=ordered.map((r,i)=>`<text x="${x(i)}" y="${H-28}" text-anchor="middle" font-size="10" fill="#7b8b96">${esc(dateOnly(r.training_date).slice(0,5))}</text><text x="${x(i)}" y="${H-13}" text-anchor="middle" font-size="9" fill="#7b8b96">${i+1}</text>`).join("");
+ const legend=DIARY_SERIES.map((s,i)=>`<span style="display:inline-flex;align-items:center;gap:5px;margin:3px 10px 3px 0;font-size:12px"><i style="display:inline-block;width:17px;height:3px;background:${colors[i]};border-radius:3px"></i>${s.label}</span>`).join("");
+ const rowsHtml=ordered.map((r,i)=>{const payload=diaryPayloadFromRow(r);return `<div class="item" style="align-items:flex-start"><div class="itemmain"><b>${i+1}. ${esc(payload.eventTitle||"Gara")}</b><small>${dateOnly(r.training_date)} · Giudizio: ${esc(r.feeling||"—")}</small><small>${DIARY_SERIES.map(s=>`${s.label}: ${diaryScore(r,s.key)??"—"}/5`).join(" · ")}</small><small>Focus: ${esc(payload.focus||r.focus||"—")}</small></div></div>`}).join("");
+ return `<div style="width:100%;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}: andamento valutazioni da 1 a 5" style="display:block;width:100%;min-width:320px;height:auto">${grid}${lines}${labels}</svg></div><div style="display:flex;flex-wrap:wrap;margin:8px 0 12px">${legend}</div><details><summary class="mini-label">Dettaglio valutazioni gara per gara</summary>${rowsHtml}</details>`;
+}
+function renderDiaryProgress(){
+ const target=$("diaryProgressCharts");if(!target)return;
+ const all=cache.diary||[];
+ if(isCoach()){
+  const athletes=people.filter(p=>p.role==="athlete").slice().sort((a,b)=>(a.display_name||"").localeCompare(b.display_name||"","it"));
+  target.innerHTML=athletes.map(a=>{const rows=all.filter(d=>d.athlete_id===a.id);return `<section class="specialty-chart-card"><div class="specialty-chart-head"><h4>${esc(a.display_name||"Atleta")}</h4><span class="pill">${rows.length} ${rows.length===1?"gara":"gare"}</span></div>${diaryProgressChartHTML(rows,a.display_name||"Atleta")}</section>`}).join("")||'<div class="empty">Nessun atleta presente.</div>';
+ }else{
+  const aid=currentAthleteId(),rows=all.filter(d=>d.athlete_id===aid);
+  const name=isParent()?(cache.links||[]).find(l=>l.athlete_id===aid)?.profiles?.display_name:"Il tuo andamento";
+  target.innerHTML=diaryProgressChartHTML(rows,name||"Andamento atleta");
+ }
+}
 function renderTrainingExtras(){
  const coachAthlete=$("noteAthlete")?.value||activeAthlete;
  const athleteResults=isCoach()?(cache.results||[]).filter(r=>!coachAthlete||r.athlete_id===coachAthlete):(cache.results||[]);
@@ -594,6 +641,8 @@ function renderTrainingExtras(){
  const goals=cache.goals||[];
  $("trainingGoalsList").innerHTML=goals.length?goals.map(g=>{const athleteName=people.find(p=>p.id===g.athlete_id)?.display_name||"Atleta";return `<div class="goal-card"><div class="listtop"><div><h4>${esc(g.title)}</h4>${isCoach()?`<div class="mini-label">${esc(athleteName)}</div>`:""}</div><span class="pill ${g.status==="completed"?"green":"gold"}">${g.status==="completed"?"Completato":"In corso"}</span></div>${g.description?`<p class="tagline">${esc(g.description)}</p>`:""}${g.target_date?`<div class="mini-label">Da raggiungere entro: ${dateOnly(g.target_date)}</div>`:""}<div class="inline" style="margin-top:8px">${!isCoach()&&g.status!=="completed"?`<button class="btn smallbtn" onclick="completeTrainingGoal('${g.id}')">Segna completato</button>`:""}${isCoach()?`<button class="btn light smallbtn" onclick="editTrainingGoal('${g.id}')">Modifica</button><button class="btn danger smallbtn" onclick="deleteTrainingGoal('${g.id}')">Elimina</button>`:""}</div></div>`}).join(""):'<div class="empty">Il tecnico non ha ancora assegnato obiettivi.</div>';
  $("trainingGoalsPanel").classList.toggle("hidden",isParent());
+ // Il grafico è visibile ad atleta, genitore (atleta selezionato) e tecnico (raggruppato per atleta).
+ renderDiaryProgress();
  // Lo storico del diario resta disponibile al tecnico; l'atleta compila la valutazione dalla gara selezionata.
  renderDiaryEntries();
 }
