@@ -87,6 +87,8 @@
   <div class="card" style="margin-top:12px"><div class="listtop"><div><b>Prossimo livello</b><div id="nextLevel" class="muted">Aspirante · obiettivo 100 XP</div></div><b id="xpProgressLabel">0 / 100</b></div><div class="progress"><i id="xpProgress" style="width:0%"></i></div></div>
   <div class="sectionhead" style="margin-top:22px"><h2>Prossimo evento</h2><button class="btn light smallbtn" data-go="calendar">Calendario</button></div><div id="nextEvent" class="card empty">Nessun evento programmato.</div>
   <div class="sectionhead" style="margin-top:22px"><h2>Missioni attive</h2><button class="btn light smallbtn" data-go="challenges">Tutte</button></div><div id="homeChallenges"></div>
+  <div id="trainingGoalsPanel" class="card section-card"><div class="listtop"><h3 style="margin:0">🎯 Obiettivi di allenamento</h3><span class="pill">Percorso</span></div><div id="trainingGoalsList"></div>
+<div id="coachGoalForm" class="hidden" style="margin-top:12px"><h4 id="goalFormTitle">Assegna un obiettivo</h4><label>Atleta</label><select id="goalAthlete" class="field"></select><label>Titolo</label><input id="goalTitle" class="field" maxlength="100" placeholder="Es. Stabilizzare la rosata"><label>Descrizione</label><textarea id="goalDescription" class="field" rows="2" maxlength="700" placeholder="Descrivi il lavoro da svolgere..."></textarea><label>Data obiettivo (facoltativa)</label><input id="goalDue" class="field" type="date"><div class="inline"><button id="saveGoal" class="btn">Salva obiettivo</button><button id="cancelGoalEdit" class="btn light" type="button">Annulla</button></div></div></div>
   <div class="sectionhead" style="margin-top:22px"><h2>Ultime comunicazioni</h2></div><div id="homePosts" class="card"></div>
 </section>
 <section id="challenges" class="page"><div class="sectionhead"><h2>Challenges</h2><span class="pill gold">Missioni</span></div><p class="tagline">Completa le attività e invia la richiesta di verifica al tecnico.</p><div id="challengeList"></div>
@@ -97,8 +99,7 @@
 <section id="calendar" class="page"><div class="sectionhead"><h2>Calendario</h2><span class="pill">Attività squadra</span></div><div id="calendarList"></div><div id="coachCalendar" class="card hidden"><h3 style="margin-top:0">Programma evento</h3><label>Tipo di evento</label><select id="evType" class="field"><option value="training">Allenamento</option><option value="competition">Gara</option></select><label>Attività</label><input id="evTitle" class="field" maxlength="100" placeholder="Titolo evento"><div class="formgrid"><div><label>Data e ora di inizio</label><input id="evDate" class="field" type="datetime-local"></div><div><label>Luogo</label><input id="evLocation" class="field" maxlength="100" value="TSN Bari"></div></div><label>Descrizione</label><textarea id="evDesc" class="field" rows="2" maxlength="700" placeholder="Pistola e carabina · obiettivo..."></textarea><button id="addEvent" class="btn">Aggiungi evento</button></div></section>
 <section id="progress" class="page"><div class="sectionhead"><h2>Progressi</h2><span class="pill green">Percorso personale</span></div><div class="card section-card"><b>🏆 Record personali</b><div id="personalRecords" class="muted" style="margin-top:8px">I tuoi migliori punteggi appariranno qui.</div></div>
 <div class="card section-card"><b>📈 Andamento dei punteggi</b><div class="muted" style="margin-top:4px">Ultimi risultati registrati, dal più vecchio al più recente.</div><div id="scoreTrend"></div></div>
-<div id="trainingGoalsPanel" class="card section-card"><div class="listtop"><h3 style="margin:0">🎯 Obiettivi di allenamento</h3><span class="pill">Percorso</span></div><div id="trainingGoalsList"></div>
-<div id="coachGoalForm" class="hidden" style="margin-top:12px"><h4 id="goalFormTitle">Assegna un obiettivo</h4><label>Atleta</label><select id="goalAthlete" class="field"></select><label>Titolo</label><input id="goalTitle" class="field" maxlength="100" placeholder="Es. Stabilizzare la rosata"><label>Descrizione</label><textarea id="goalDescription" class="field" rows="2" maxlength="700" placeholder="Descrivi il lavoro da svolgere..."></textarea><label>Data obiettivo (facoltativa)</label><input id="goalDue" class="field" type="date"><div class="inline"><button id="saveGoal" class="btn">Salva obiettivo</button><button id="cancelGoalEdit" class="btn light" type="button">Annulla</button></div></div></div>
+
 
 <div class="card section-card"><b>Storico XP</b><div id="xpHistory"></div></div><div id="coachNotes" class="card hidden" style="margin-top:12px"><h3 style="margin-top:0">Nota riservata del tecnico</h3><label>Atleta</label><select id="noteAthlete" class="field"></select><textarea id="noteText" class="field" rows="3" maxlength="1500" placeholder="Nota visibile solo al tecnico..."></textarea><button id="saveNote" class="btn">Salva nota privata</button><div id="noteList"></div></div></section>
 
@@ -593,7 +594,7 @@ function renderTrainingExtras(){
  const goals=cache.goals||[];
  $("trainingGoalsList").innerHTML=goals.length?goals.map(g=>{const athleteName=people.find(p=>p.id===g.athlete_id)?.display_name||"Atleta";return `<div class="goal-card"><div class="listtop"><div><h4>${esc(g.title)}</h4>${isCoach()?`<div class="mini-label">${esc(athleteName)}</div>`:""}</div><span class="pill ${g.status==="completed"?"green":"gold"}">${g.status==="completed"?"Completato":"In corso"}</span></div>${g.description?`<p class="tagline">${esc(g.description)}</p>`:""}${g.target_date?`<div class="mini-label">Da raggiungere entro: ${dateOnly(g.target_date)}</div>`:""}<div class="inline" style="margin-top:8px">${!isCoach()&&g.status!=="completed"?`<button class="btn smallbtn" onclick="completeTrainingGoal('${g.id}')">Segna completato</button>`:""}${isCoach()?`<button class="btn light smallbtn" onclick="editTrainingGoal('${g.id}')">Modifica</button><button class="btn danger smallbtn" onclick="deleteTrainingGoal('${g.id}')">Elimina</button>`:""}</div></div>`}).join(""):'<div class="empty">Il tecnico non ha ancora assegnato obiettivi.</div>';
  $("trainingGoalsPanel").classList.toggle("hidden",isParent());
- // Il diario è mostrato nella scheda Risultati; l'evento è quello scelto nel modulo del punteggio.
+ // Lo storico del diario resta disponibile al tecnico; l'atleta compila la valutazione dalla gara selezionata.
  renderDiaryEntries();
 }
 let editingGoalId=null;
@@ -614,26 +615,28 @@ function diaryTagsHTML(d){
 }
 function renderDiaryEntries(){
  const panel=$("trainingDiaryPanel");if(!panel)return;
- panel.classList.toggle("hidden",isParent());
+ panel.classList.toggle("hidden",isParent()||profile?.role==="athlete");
  const list=$("trainingDiaryList");
  if(isCoach()){
   const selected=$("diaryAthlete")?.value||people.find(p=>p.role==="athlete")?.id||"";
   const rows=(cache.diary||[]).filter(d=>!selected||d.athlete_id===selected);
-  list.innerHTML=rows.length?rows.map(d=>`<div class="diary-entry"><div class="listtop"><b>${esc(people.find(p=>p.id===d.athlete_id)?.display_name||"Atleta")}</b><span class="pill">${dateOnly(d.training_date)}</span></div><div class="mini-label">${esc(cache.events.find(e=>e.id===d.event_id)?.title||"Evento non disponibile")}</div><div style="margin-top:6px"><b>Giudizio prova: ${esc(d.feeling||"—")}</b></div>${diaryTagsHTML(d)}<button class="btn danger smallbtn" style="margin-top:8px" onclick="deleteDiaryEntry('${d.id}')">Elimina</button></div>`).join(""):'<div class="empty">Nessuna valutazione registrata.</div>';
+  list.innerHTML=rows.length?rows.map(d=>`<div class="diary-entry"><div class="listtop"><b>${esc(people.find(p=>p.id===d.athlete_id)?.display_name||"Atleta")}</b><span class="pill">${dateOnly(d.training_date)}</span></div><div class="mini-label">${esc(diaryPayloadFromRow(d).eventTitle||"Valutazione della prova")}</div><div style="margin-top:6px"><b>Giudizio prova: ${esc(d.feeling||"—")}</b></div>${diaryTagsHTML(d)}<button class="btn danger smallbtn" style="margin-top:8px" onclick="deleteDiaryEntry('${d.id}')">Elimina</button></div>`).join(""):'<div class="empty">Nessuna valutazione registrata.</div>';
  }else{
   const aid=currentAthleteId();const rows=(cache.diary||[]).filter(d=>d.athlete_id===aid);
-  list.innerHTML=rows.length?rows.map(d=>`<div class="diary-entry"><div class="listtop"><b>${esc(cache.events.find(e=>e.id===d.event_id)?.title||"Evento non disponibile")}</b><span class="pill">${dateOnly(d.training_date)}</span></div><b>Giudizio prova: ${esc(d.feeling||"—")}</b>${diaryTagsHTML(d)}<button class="btn danger smallbtn" style="margin-top:8px" onclick="deleteDiaryEntry('${d.id}')">Elimina</button></div>`).join(""):'<div class="empty">Non hai ancora salvato valutazioni. Seleziona una gara, inserisci il risultato e compila le tendine del diario.</div>';
+  list.innerHTML=rows.length?rows.map(d=>`<div class="diary-entry"><div class="listtop"><b>${esc(diaryPayloadFromRow(d).eventTitle||"Valutazione della prova")}</b><span class="pill">${dateOnly(d.training_date)}</span></div><b>Giudizio prova: ${esc(d.feeling||"—")}</b>${diaryTagsHTML(d)}<button class="btn danger smallbtn" style="margin-top:8px" onclick="deleteDiaryEntry('${d.id}')">Elimina</button></div>`).join(""):'<div class="empty">Non hai ancora salvato valutazioni. Seleziona una gara, inserisci il risultato e compila le tendine del diario.</div>';
  }
 }
+function diaryDateForEvent(event){const d=new Date(event.starts_at);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 async function loadExistingDiary(){
  if(!profile||profile.role!=="athlete")return;
  const event_id=$("scoreEvent").value,aid=currentAthleteId();
  // Ripristina i valori iniziali: non trasferire per errore la valutazione della gara precedente.
  $("diaryFeeling").selectedIndex=0;$("diaryPhysical").selectedIndex=0;$("diaryEmotion").selectedIndex=0;$("diaryConcentration").selectedIndex=0;$("diaryExecution").selectedIndex=0;$("diaryFocus").selectedIndex=0;
  if(!event_id||!aid)return;
- const {data,error}=await sb.from("athlete_training_diary").select("*").eq("event_id",event_id).eq("athlete_id",aid).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ const event=cache.events.find(e=>e.id===event_id);if(!event)return;
+ const {data,error}=await sb.from("athlete_training_diary").select("*").eq("athlete_id",aid).eq("training_date",diaryDateForEvent(event)).order("created_at",{ascending:false});
  if(error){console.warn("Valutazione non caricata:",error.message);return}
- const d=data;if(!d)return;
+ const d=(data||[]).find(row=>diaryPayloadFromRow(row).eventId===event_id);if(!d)return;
  const x=diaryPayloadFromRow(d);
  $("diaryFeeling").value=d.feeling||"Buona";
  $("diaryPhysical").value=x.physical||"Nella norma";
@@ -646,10 +649,12 @@ $("saveDiary").onclick=async()=>{
  const athlete_id=currentAthleteId();if(isCoach()||!athlete_id)return toast("La valutazione è disponibile per l'account atleta.");
  const event_id=$("scoreEvent").value;if(!event_id)return toast("Seleziona prima la gara nel modulo Risultati.");
  const event=cache.events.find(e=>e.id===event_id);if(!event||event.event_type!=="competition")return toast("Seleziona una gara valida.");
- const values={physical:$("diaryPhysical").value,emotion:$("diaryEmotion").value,concentration:$("diaryConcentration").value,execution:$("diaryExecution").value,focus:$("diaryFocus").value};
- const payload={athlete_id,event_id,training_date:(()=>{const d=new Date(event.starts_at);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})(),feeling:$("diaryFeeling").value,focus:values.focus,note:"TSN_DIARY_V1:"+JSON.stringify(values),updated_at:new Date().toISOString()};
- const {data:existing,error:lookupError}=await sb.from("athlete_training_diary").select("id").eq("athlete_id",athlete_id).eq("event_id",event_id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+ const values={eventId:event_id,eventTitle:event.title||"Gara",physical:$("diaryPhysical").value,emotion:$("diaryEmotion").value,concentration:$("diaryConcentration").value,execution:$("diaryExecution").value,focus:$("diaryFocus").value};
+ const training_date=diaryDateForEvent(event);
+ const payload={athlete_id,training_date,feeling:$("diaryFeeling").value,focus:values.focus,note:"TSN_DIARY_V1:"+JSON.stringify(values),updated_at:new Date().toISOString()};
+ const {data:existingRows,error:lookupError}=await sb.from("athlete_training_diary").select("id,note").eq("athlete_id",athlete_id).eq("training_date",training_date).order("created_at",{ascending:false});
  if(lookupError)return toast(lookupError.message);
+ const existing=(existingRows||[]).find(row=>diaryPayloadFromRow(row).eventId===event_id);
  const q=existing?sb.from("athlete_training_diary").update(payload).eq("id",existing.id):sb.from("athlete_training_diary").insert(payload);
  const {error}=await q;if(error)return toast(error.message);
  toast("Valutazione salvata e associata alla gara selezionata.");await refreshAll();
