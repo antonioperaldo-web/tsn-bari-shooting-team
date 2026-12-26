@@ -102,7 +102,7 @@
 </section>
 
 <section id="community" class="page"><div class="sectionhead"><h2>Community</h2><span class="pill green">Bacheca moderata</span></div><div class="notice">La bacheca è uno spazio di comunicazione moderato: le pubblicazioni sono gestite dal tecnico. Non sono previste chat private tra minori.</div><div id="postList" class="card"></div><div id="coachPost" class="card hidden" style="margin-top:12px"><label>Nuova comunicazione alla squadra</label><textarea id="postText" class="field" rows="3" maxlength="1500" placeholder="Avviso, incoraggiamento, informazioni..."></textarea><button id="addPost" class="btn">Pubblica comunicazione</button></div></section>
-<section id="admin" class="page"><div class="sectionhead"><h2>Gestione squadra</h2><span class="pill gold">Area tecnico</span></div><div class="notice">Seleziona un account già presente in Supabase, assegnagli il ruolo e, se è un tiratore, imposta specialità e categoria. Non devi creare un secondo account.</div><div class="card"><h3 style="margin-top:0">Account e categoria tiratore</h3><label>Account registrati</label><select id="manageAccount" class="field"><option value="">Caricamento account…</option></select><div id="manageAccountInfo" class="muted" style="margin:8px 0"></div><div class="grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label>Ruolo</label><select id="manageRole" class="field"><option value="athlete">Atleta</option><option value="parent">Genitore</option><option value="coach">Tecnico</option></select></div><div><label>Specialità</label><select id="manageDiscipline" class="field"><option value="other">Non impostata</option><option value="pistol">Pistola</option><option value="rifle">Carabina</option><option value="both">Entrambe</option></select></div><div><label>Sesso</label><select id="manageGender" class="field"><option value="">Non indicato</option><option value="M">Uomo</option><option value="F">Donna</option></select></div><div><label>Anno di nascita</label><input id="manageBirthYear" class="field" type="number" min="1900" max="2026" placeholder="Es. 2012"></div></div><label>Categoria sportiva</label><select id="manageCategory" class="field"><option value="">Automatica in base all'età</option><option value="Para">Para</option><option value="Open VI">Open VI</option><option value="Open 300m">Open 300 m</option></select><div id="manageCategoryPreview" class="muted" style="margin:7px 0">Seleziona un account per visualizzare la categoria.</div><button id="saveManagedAccount" class="btn">Salva account e categoria</button><div id="peopleList" class="hidden"></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h4>Collega un genitore a un atleta</h4><label>Genitore</label><select id="parentSelect" class="field"></select><label>Atleta</label><select id="linkAthleteSelect" class="field"></select><button id="linkParent" class="btn">Crea collegamento</button><div id="linksList" style="margin-top:10px"></div></div></section>
+<section id="admin" class="page"><div class="sectionhead"><h2>Gestione squadra</h2><span class="pill gold">Area tecnico</span></div><div class="notice">Crea gli account dal pannello Supabase → Authentication → Users → Invite user. Qui puoi gestire profili e collegamenti genitore-atleta.</div><div class="card"><h3 style="margin-top:0">Atleti e genitori</h3><div id="peopleList"></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h4>Collega un genitore a un atleta</h4><label>Genitore</label><select id="parentSelect" class="field"></select><label>Atleta</label><select id="linkAthleteSelect" class="field"></select><button id="linkParent" class="btn">Crea collegamento</button><div id="linksList" style="margin-top:10px"></div></div></section>
 </main>
 <nav class="nav"><div class="navin">
 <button class="active" data-page="home"><strong>⌂</strong>Home</button><button data-page="challenges"><strong>◎</strong>Sfide</button><button data-page="achievements"><strong>🏅</strong>Premi</button><button data-page="calendar"><strong>▦</strong>Agenda</button><button data-page="progress"><strong>↗</strong>Progressi</button><button data-page="scores"><strong>🎯</strong>Risultati</button><button data-page="community"><strong>♧</strong>Team</button><button id="adminNav" data-page="admin" class="hidden"><strong>⚙</strong>Gestione</button>
@@ -283,21 +283,7 @@ function populatePeople(){
  ["achAthlete","noteAthlete","linkAthleteSelect"].forEach(id=>{if($(id))$(id).innerHTML=opts(athletes,"Atleta")});
  $("parentSelect").innerHTML=opts(parents,"Genitore");
  $("linkParent").disabled=!parents.length||!athletes.length;
- const selector=$("manageAccount");
- if(selector){const previous=selector.value;selector.innerHTML=people.length?'<option value="">Seleziona un account…</option>'+people.map(p=>`<option value="${p.id}">${esc(p.display_name||"Utente senza nome")} · ${esc(roles[p.role]||p.role)}</option>`).join(""):'<option value="">Nessun account con profilo trovato</option>';if(previous&&people.some(p=>p.id===previous))selector.value=previous;else selector.value="";fillManagedAccount();}
-}
-function fillManagedAccount(){
- const id=$("manageAccount")?.value,p=people.find(x=>x.id===id);
- if(!p){$("manageAccountInfo").textContent="Gli account disponibili provengono dai profili sincronizzati con Supabase Authentication.";$("manageRole").value="athlete";$("manageDiscipline").value="other";$("manageGender").value="";$("manageBirthYear").value="";$("manageCategory").value="";$("manageCategoryPreview").textContent="Seleziona un account per visualizzare la categoria.";return;}
- $("manageAccountInfo").textContent=`Account selezionato: ${p.display_name||"Utente"} · ${roles[p.role]||p.role}`;
- $("manageRole").value=p.role||"athlete";$("manageDiscipline").value=p.discipline||"other";$("manageGender").value=p.gender||"";$("manageBirthYear").value=p.birth_year||"";
- $("manageCategory").value=["Para","Open VI","Open 300m"].includes(p.category)?p.category:"";
- updateManagedCategoryPreview();
-}
-function updateManagedCategoryPreview(){
- const role=$("manageRole").value,year=Number($("manageBirthYear").value)||null,gender=$("manageGender").value,manual=$("manageCategory").value;
- const category=manual||categoryFromBirth(year,gender);
- $("manageCategoryPreview").textContent=role==="athlete"?`Categoria risultante: ${category||"da impostare"}`:"La categoria sportiva si applica solo agli account con ruolo Atleta.";
+ $("peopleList").innerHTML=people.map(p=>`<div class="item"><div class="avatar">${esc((p.display_name||"?").slice(0,1).toUpperCase())}</div><div class="itemmain"><b>${esc(p.display_name||"Utente")}</b><small>${roles[p.role]||p.role} · ${esc(p.discipline||"—")}</small><select class="field" style="margin:5px 0" onchange="changeRole('${p.id}',this.value)" ${p.id===profile.id?"disabled":""}}><option value="coach" ${p.role==="coach"?"selected":""}>Tecnico</option><option value="athlete" ${p.role==="athlete"?"selected":""}>Atleta</option><option value="parent" ${p.role==="parent"?"selected":""}>Genitore</option></select></div>${p.role==="athlete"?`<div style="min-width:145px"><select class="field" style="margin:2px 0" onchange="changeDiscipline('${p.id}',this.value)"><option value="other" ${p.discipline==="other"?"selected":""}>Altro</option><option value="pistol" ${p.discipline==="pistol"?"selected":""}>Pistola</option><option value="rifle" ${p.discipline==="rifle"?"selected":""}>Carabina</option><option value="both" ${p.discipline==="both"?"selected":""}>Entrambe</option></select><div class="inline"><select id="gender_${p.id}" class="field" style="margin:2px 0"><option value="">Sesso</option><option value="M" ${p.gender==="M"?"selected":""}>Uomo</option><option value="F" ${p.gender==="F"?"selected":""}>Donna</option></select><input id="birth_${p.id}" class="field" style="margin:2px 0;max-width:76px" type="number" min="1900" max="2026" placeholder="Nascita" value="${p.birth_year||""}"></div><select id="cat_${p.id}" class="field" style="margin:2px 0"><option value="">Categoria automatica</option><option value="Para" ${p.category==="Para"?"selected":""}>Para</option><option value="Open VI" ${p.category==="Open VI"?"selected":""}>Open VI</option><option value="Open 300m" ${p.category==="Open 300m"?"selected":""}>Open 300 m</option></select><button class="btn light smallbtn" onclick="saveAthleteMeta('${p.id}')">Salva categoria</button><small class="muted">${esc(p.category||"Categoria da impostare")}</small></div>`:""}</div>`).join("")||'<div class="empty">Nessun profilo disponibile. Verifica gli utenti in Supabase → Authentication → Users.</div>';
 }
 
 window.changeRole=async(id,value)=>{
@@ -319,23 +305,6 @@ window.saveAthleteMeta=async(id)=>{
  const {error}=await sb.from("profiles").update({gender,birth_year,category}).eq("id",id);
  if(error)toast(error.message);else{toast("Categoria aggiornata: "+(category||"da impostare"));await loadApp()}
 };
-
-$("manageAccount").addEventListener("change",fillManagedAccount);
-["manageRole","manageDiscipline","manageGender","manageBirthYear","manageCategory"].forEach(id=>$(id).addEventListener("change",updateManagedCategoryPreview));
-$("saveManagedAccount").onclick=async()=>{
- if(!isCoach())return toast("Operazione riservata al tecnico.");
- const id=$("manageAccount").value,p=people.find(x=>x.id===id);if(!p)return toast("Seleziona prima un account.");
- const role=$("manageRole").value,discipline=$("manageDiscipline").value,gender=$("manageGender").value||null,birth_year=Number($("manageBirthYear").value)||null,manual=$("manageCategory").value;
- if(!["coach","athlete","parent"].includes(role))return toast("Ruolo non valido.");
- if(id===profile.id&&role!=="coach")return toast("Non puoi modificare il tuo ruolo tecnico.");
- if(birth_year&&(birth_year<1900||birth_year>2026))return toast("Inserisci un anno di nascita valido.");
- if(role==="athlete"&&birth_year&&birth_year<=2010&&!gender&&!manual)return toast("Per questa fascia d'età seleziona il sesso per calcolare la categoria.");
- const category=role==="athlete"?(manual||categoryFromBirth(birth_year,gender)||null):null;
- const {error}=await sb.from("profiles").update({role,discipline:role==="athlete"?discipline:"other",gender:role==="athlete"?gender:null,birth_year:role==="athlete"?birth_year:null,category}).eq("id",id);
- if(error)return toast("Errore nel salvataggio: "+error.message);
- toast("Account e categoria aggiornati.");await loadApp();$("manageAccount").value=id;fillManagedAccount();
-};
-
 $("noteAthlete").addEventListener("change",async e=>{activeAthlete=e.target.value;await refreshAll()});
 $("childSelect").addEventListener("change",async e=>{activeAthlete=e.target.value;await refreshAll()});
 
@@ -442,7 +411,7 @@ async function refreshAll(){
  const aid=currentAthleteId();
  if(aid){
   const [a,l,s,n]=await Promise.all([
-   sb.from("achievements").select("*").eq("athlete_id",aid).order("created_at",{ascending:false}),
+   isCoach()?sb.from("achievements").select("*").order("created_at",{ascending:false}):sb.from("achievements").select("*").eq("athlete_id",aid).order("created_at",{ascending:false}),
    sb.from("xp_ledger").select("*").eq("athlete_id",aid).order("created_at",{ascending:false}).limit(40),
    sb.from("challenge_submissions").select("*,challenges(title),profiles!challenge_submissions_athlete_id_fkey(display_name)").eq("athlete_id",aid).order("submitted_at",{ascending:false}),
    isCoach()?sb.from("progress_notes").select("*").eq("athlete_id",aid).order("created_at",{ascending:false}):Promise.resolve({data:[]})
@@ -459,7 +428,7 @@ async function refreshAll(){
   if(resultError)console.warn("Risultati non caricati:",resultError.message);
  }else cache.results=[];
  // Presenze: il tecnico vede tutte le risposte; atleta/genitore solo quelle gestibili.
- let attendanceQuery=sb.from("event_attendance").select("event_id,athlete_id,response,responded_by,responded_at");
+ let attendanceQuery=sb.from("event_attendance").select("event_id,athlete_id,response");
  if(!isCoach()){
   if(aid) attendanceQuery=attendanceQuery.eq("athlete_id",aid);
   else attendanceQuery=attendanceQuery.eq("athlete_id","00000000-0000-0000-0000-000000000000");
@@ -490,8 +459,8 @@ function render(){
  const ev=cache.events.find(e=>new Date(e.starts_at)>=new Date(Date.now()-86400000));$("nextEvent").className="card"+(ev?"":" empty");$("nextEvent").innerHTML=ev?`<span class="pill green">${fmt(ev.starts_at)}</span><h3>${esc(ev.title)}</h3><div class="muted">${esc(ev.location||"TSN Bari")}</div><p class="tagline">${esc(ev.description||"")}</p>`:"Nessun allenamento programmato.";
  const active=cache.challenges.slice(0,2);$("homeChallenges").innerHTML=active.map(c=>`<div class="card listcard"><b>${esc(c.title)}</b><p class="tagline">${esc(c.description)}</p><span class="pill gold">+${c.xp_reward} XP</span></div>`).join("")||'<div class="empty">Nessuna missione attiva.</div>';
  $("homePosts").innerHTML=cache.posts.slice(0,2).map(postHTML).join("")||'<div class="empty">Nessuna comunicazione.</div>';
- $("challengeList").innerHTML=cache.challenges.map(c=>{const sub=cache.submissions.find(s=>s.challenge_id===c.id);return `<div class="card listcard"><div class="listtop"><div><span class="pill green">Attiva</span><h3 style="margin:8px 0 4px">${esc(c.title)}</h3></div><span class="pill gold">+${c.xp_reward} XP</span></div><p class="tagline">${esc(c.description)}</p><div class="listtop"><small class="muted">${c.discipline==="all"?"Tutti":c.discipline==="pistol"?"Pistola":"Carabina"}${c.due_at?" · Scadenza "+dateOnly(c.due_at):""}</small>${isCoach()?"":`<button class="btn smallbtn" ${sub?"disabled":""} onclick="submitChallenge('${c.id}')">${sub?(sub.status==="approved"?"Completata":sub.status==="submitted"?"In verifica":"Riprova"):"Invia completamento"}</button>`}</div></div>`}).join("")||'<div class="empty">Nessuna sfida attiva.</div>';
- $("achievementList").innerHTML=cache.achievements.map(a=>`<div class="card listcard"><div class="item"><div class="ico">🏅</div><div class="itemmain"><b>${esc(a.name)}</b><small>${esc(a.description||"Riconoscimento del tecnico")} · ${dateOnly(a.created_at)}</small></div><span class="pill gold">+${a.xp_reward} XP</span></div></div>`).join("")||'<div class="empty">I tuoi prossimi traguardi appariranno qui.</div>';
+ $("challengeList").innerHTML=cache.challenges.map(c=>{const sub=cache.submissions.find(s=>s.challenge_id===c.id);return `<div class="card listcard"><div class="listtop"><div><span class="pill green">Attiva</span><h3 style="margin:8px 0 4px">${esc(c.title)}</h3></div><span class="pill gold">+${c.xp_reward} XP</span></div><p class="tagline">${esc(c.description)}</p><div class="listtop"><small class="muted">${c.discipline==="all"?"Tutti":c.discipline==="pistol"?"Pistola":"Carabina"}${c.due_at?" · Scadenza "+dateOnly(c.due_at):""}</small>${isCoach()?`<button class="btn danger smallbtn" onclick="deleteChallenge('${c.id}')">Elimina</button>`:`<button class="btn smallbtn" ${sub?"disabled":""} onclick="submitChallenge('${c.id}')">${sub?(sub.status==="approved"?"Completata":sub.status==="submitted"?"In verifica":"Riprova"):"Invia completamento"}</button>`}</div></div>`}).join("")||'<div class="empty">Nessuna sfida attiva.</div>';
+ $("achievementList").innerHTML=cache.achievements.map(a=>`<div class="card listcard"><div class="item"><div class="ico">🏅</div><div class="itemmain"><b>${esc(a.name)}</b><small>${isCoach()?esc(people.find(p=>p.id===a.athlete_id)?.display_name||"Atleta")+" · ":""}${esc(a.description||"Riconoscimento del tecnico")} · ${dateOnly(a.created_at)}</small></div><span class="pill gold">+${a.xp_reward} XP</span>${isCoach()?`<button class="btn danger smallbtn" onclick="deleteAchievement('${a.id}')">Elimina</button>`:""}</div></div>`).join("")||'<div class="empty">Nessun achievement assegnato.</div>';
  $("calendarList").innerHTML=cache.events.map(e=>{
   const aid=currentAthleteId();
   const myAttendance=cache.attendance.find(a=>a.event_id===e.id&&a.athlete_id===aid);
@@ -529,11 +498,32 @@ window.setEventResponse=async(eventId,response)=>{
  const athleteId=currentAthleteId();
  if(!athleteId)return toast("Non è associato alcun atleta a questo profilo.");
  if(!["attending","not_attending"].includes(response))return;
- const payload={event_id:eventId,athlete_id:athleteId,response,responded_by:profile.id,responded_at:new Date().toISOString()};
- const {error}=await sb.from("event_attendance").upsert(payload,{onConflict:"event_id,athlete_id"});
- if(error){console.error("Errore risposta evento:",error);return toast("Errore nel salvataggio: "+error.message)}
- toast(response==="attending"?"Hai confermato che parteciperai.":"Hai indicato che non parteciperai.");
- await refreshAll();
+ const buttons=[...document.querySelectorAll("#calendarList button")].filter(b=>b.getAttribute("onclick")?.includes(eventId)&&(/Parteciperò|Non parteciperò/.test(b.textContent)));
+ buttons.forEach(b=>b.disabled=true);
+ try{
+  const {error}=await sb.rpc("save_event_response",{p_event_id:eventId,p_athlete_id:athleteId,p_response:response});
+  if(error){console.error("Errore RSVP RPC:",error);toast("Risposta non salvata: "+error.message);return;}
+  toast(response==="attending"?"Hai confermato che parteciperai.":"Hai indicato che non parteciperai.");
+  await refreshAll();
+ }catch(err){console.error("Errore RSVP:",err);toast("Errore durante il salvataggio della risposta.");}
+ finally{buttons.forEach(b=>b.disabled=false);}
+};
+window.deleteChallenge=async id=>{
+ if(!isCoach())return toast("Operazione riservata al tecnico.");
+ if(!confirm("Eliminare definitivamente questa sfida e le relative richieste di completamento?"))return;
+ const submissions=await sb.from("challenge_submissions").delete().eq("challenge_id",id);
+ if(submissions.error)return toast("Impossibile eliminare le richieste collegate: "+submissions.error.message);
+ const {error}=await sb.from("challenges").delete().eq("id",id);
+ if(error)return toast("Impossibile eliminare la sfida: "+error.message);
+ toast("Sfida eliminata.");await refreshAll();
+};
+window.deleteAchievement=async id=>{
+ if(!isCoach())return toast("Operazione riservata al tecnico.");
+ const item=cache.achievements.find(a=>a.id===id);if(!item)return;
+ if(!confirm("Eliminare questo achievement? L'eliminazione rimuove il riconoscimento visualizzato; lo storico XP già maturato resta invariato."))return;
+ const {error}=await sb.from("achievements").delete().eq("id",id);
+ if(error)return toast("Eliminazione non riuscita: "+error.message);
+ toast("Achievement eliminato. Lo storico XP resta invariato.");await refreshAll();
 };
 
 $("addEvent").onclick=async()=>{const title=$("evTitle").value.trim(),starts_at=$("evDate").value;if(!title||!starts_at)return toast("Inserisci attività e data.");const {error}=await sb.from("events").insert({title,starts_at:new Date(starts_at).toISOString(),location:$("evLocation").value.trim(),description:$("evDesc").value.trim(),event_type:$("evType").value,created_by:profile.id});if(error)toast(error.message);else{$("evTitle").value="";$("evDesc").value="";toast("Allenamento aggiunto.");await refreshAll()}};
