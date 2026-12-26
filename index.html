@@ -21,7 +21,7 @@
 .scoretotal b{font-size:24px;color:var(--navy)}
 .scoremeta{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
 .resultseries{font-size:11px;color:var(--muted);line-height:1.6}
-@media(max-width:420px){.seriesgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.seriesgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.people-meta input[type="date"]{font-size:13px;padding:9px 6px}}
 
 /* Gestione tecnico: righe responsive, controlli senza sovrapposizioni */
 .people-row{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;column-gap:12px;row-gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
@@ -31,7 +31,8 @@
 .people-controls{grid-column:2;min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 .people-controls .field{min-width:0;width:100%;margin:4px 0 8px}
 .people-meta{grid-column:2;min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-.people-meta .field{min-width:0;width:100%;margin:3px 0 7px}
+.people-meta .field{min-width:0;width:100%;max-width:100%;margin:3px 0 7px}
+.people-meta input[type="date"]{display:block;min-width:0;width:100%;max-width:100%;font-size:14px;padding:10px 8px;-webkit-appearance:none;appearance:none}
 .people-meta .btn{justify-self:start}
 .people-gender.hidden{display:none!important}
 @media(min-width:560px){.people-meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.people-meta .category-note{grid-column:1/-1}.people-meta .btn{grid-column:1/-1}}
@@ -106,10 +107,12 @@
  </div>
  <div id="scoreCoachHint" class="notice hidden">Il tecnico può consultare tutti i risultati, aprire la scheda di ogni atleta e confrontare l'andamento della squadra.</div>
  <div id="coachResultsPanel" class="hidden">
+  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Classifica XP</h3><p class="small muted">Punti esperienza ottenuti con partecipazione, missioni e riconoscimenti.</p><div id="xpRanking"></div></div>
+  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Classifiche risultati</h3><p class="small muted">Miglior punteggio di ogni atleta, suddiviso per specialità e categoria.</p><div id="scoreRankings"></div></div>
   <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Quadro generale squadra</h3><div id="teamResultsSummary" class="grid"></div><div id="teamResultsOverview" style="margin-top:10px"></div></div>
-  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Scheda individuale atleta</h3><label>Seleziona atleta</label><select id="coachResultAthlete" class="field"></select><div id="coachAthleteSummary" style="margin-top:12px"></div><div id="coachAthleteResults"></div></div>
+  <div class="card" style="margin:12px 0"><h3 style="margin-top:0">Scheda individuale atleta</h3><div id="coachAthleteSummary" style="margin-top:12px"></div><div id="coachAthleteResults"></div></div>
  </div>
- <div class="sectionhead"><h3>Storico risultati</h3><span class="muted" id="scoreCount">0 risultati</span></div>
+ <div id="scoreCount" class="small muted" style="margin-top:12px"></div>
  <div id="scoreList"></div>
 </section>
 
@@ -125,9 +128,9 @@
 <script src="./config.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,session=null,profile=null,people=[],activeAthlete=null;
+let sb=null,session=null,profile=null,people=[],activeAthlete=null,coachSelectedAthlete=null;
 
-let cache={challenges:[],events:[],posts:[],achievements:[],ledger:[],submissions:[],notes:[],links:[],results:[],attendance:[]};
+let cache={challenges:[],events:[],posts:[],achievements:[],ledger:[],submissions:[],notes:[],links:[],results:[],xpAll:[],attendance:[]};
 
 // Catalogo ISSF 2026: codici e programmi ricavati dal Programma Sportivo Federale UITS.
 const ISSF_SPECIALTIES=[
@@ -406,25 +409,43 @@ window.editScore=async(eventId,code)=>{
 function renderCoachResults(){
  const panel=$("coachResultsPanel"); if(!panel)return;
  panel.classList.toggle("hidden",!isCoach()); if(!isCoach())return;
- const athletes=(people||[]).filter(p=>p.role==="athlete"),selector=$("coachResultAthlete"),previous=selector.value;
- selector.innerHTML=athletes.map(a=>`<option value="${a.id}">${esc(a.display_name||"Atleta")}</option>`).join("")||'<option value="">Nessun atleta</option>';
- if(athletes.some(a=>a.id===previous))selector.value=previous;
- const rows=cache.results||[],unique=new Set(rows.map(r=>r.athlete_id)).size,avg=rows.length?rows.reduce((n,r)=>n+Number(r.total||0),0)/rows.length:0;
+ const athletes=(people||[]).filter(p=>p.role==="athlete"),rows=cache.results||[];
+ const xpTotals=new Map();
+ (cache.xpAll||[]).forEach(x=>xpTotals.set(x.athlete_id,(xpTotals.get(x.athlete_id)||0)+(Number(x.points)||0)));
+ const xpRank=athletes.map(a=>({a,xp:xpTotals.get(a.id)||0})).sort((x,y)=>y.xp-x.xp||(x.a.display_name||"").localeCompare(y.a.display_name||"","it"));
+ $("xpRanking").innerHTML=xpRank.length?xpRank.map((x,i)=>`<div class="item"><span class="pill gold">${i+1}°</span><div class="itemmain"><b>${esc(x.a.display_name||"Atleta")}</b><small>${esc(x.a.category||"Categoria non impostata")}</small></div><b>${x.xp} XP</b></div>`).join(""):'<div class="empty">Nessun atleta presente.</div>';
+ const bestByAthlete=new Map();
+ rows.forEach(r=>{
+  const key=[r.specialty_code||"",r.category||"Categoria non indicata",r.athlete_id].join("||");
+  const previous=bestByAthlete.get(key);
+  if(!previous||Number(r.total)>Number(previous.total))bestByAthlete.set(key,r);
+ });
+ const groups=new Map();
+ [...bestByAthlete.values()].forEach(r=>{
+  const key=[r.specialty_code||"Specialità non indicata",r.category||"Categoria non indicata"].join("||");
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(r);
+ });
+ const orderedGroups=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],"it"));
+ $("scoreRankings").innerHTML=orderedGroups.length?orderedGroups.map(([key,list])=>{
+  list.sort((a,b)=>Number(b.total)-Number(a.total));
+  const [code,category]=key.split("||"),specialty=ISSF_SPECIALTIES.find(x=>x.code===code);
+  return `<div style="margin:12px 0"><div class="listtop"><b>${esc(specialty?.name||code)}</b><span class="pill">${esc(category)}</span></div><div class="tablewrap"><table class="simpletable"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Miglior punteggio</th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.profiles?.display_name||athletes.find(a=>a.id===r.athlete_id)?.display_name||"Atleta")}</td><td style="text-align:right"><b>${r.is_decimal?Number(r.total||0).toFixed(1):String(Math.round(Number(r.total)||0))}</b></td></tr>`).join("")}</tbody></table></div></div>`;
+ }).join(""):'<div class="empty">Le classifiche compariranno quando saranno registrati i primi risultati.</div>';
+ const unique=new Set(rows.map(r=>r.athlete_id)).size,avg=rows.length?rows.reduce((n,r)=>n+Number(r.total||0),0)/rows.length:0;
  $("teamResultsSummary").innerHTML=`<div class="card"><div class="muted">Atleti con risultati</div><b style="font-size:23px">${unique}</b></div><div class="card"><div class="muted">Risultati registrati</div><b style="font-size:23px">${rows.length}</b></div><div class="card"><div class="muted">Media punteggi</div><b style="font-size:23px">${avg.toFixed(1)}</b></div>`;
- const grouped=athletes.map(a=>({a,rs:rows.filter(r=>r.athlete_id===a.id)})).sort((x,y)=>y.rs.length-x.rs.length);
- $("teamResultsOverview").innerHTML=grouped.map(({a,rs})=>`<div class="item"><div class="itemmain"><b>${esc(a.display_name||"Atleta")}</b><small>${rs.length} risultati · ${esc(a.discipline||"Specialità non indicata")}</small></div><b>${rs.length?Math.max(...rs.map(r=>Number(r.total)||0)).toFixed(1):"—"}</b><button class="btn light smallbtn" onclick="selectCoachAthlete('${a.id}')">Apri scheda</button></div>`).join("")||'<div class="empty">Nessun atleta registrato.</div>';
+ const grouped=athletes.map(a=>({a,rs:rows.filter(r=>r.athlete_id===a.id)})).sort((x,y)=>Math.max(0,...y.rs.map(r=>Number(r.total)||0))-Math.max(0,...x.rs.map(r=>Number(r.total)||0)));
+ $("teamResultsOverview").innerHTML=grouped.map(({a,rs})=>`<div class="item"><div class="itemmain"><b>${esc(a.display_name||"Atleta")}</b><small>${rs.length} risultati · ${esc(a.discipline||"Specialità non indicata")}</small></div><b>${rs.length?Math.max(...rs.map(r=>Number(r.total)||0)).toFixed(1):"—"}</b><button class="btn light smallbtn" onclick="selectCoachAthlete('${a.id}')">Vedi scheda</button></div>`).join("")||'<div class="empty">Nessun atleta registrato.</div>';
+ if(!coachSelectedAthlete||!athletes.some(a=>a.id===coachSelectedAthlete))coachSelectedAthlete=athletes[0]?.id||null;
  renderCoachAthleteCard();
 }
 function renderCoachAthleteCard(){
  if(!isCoach())return;
- const id=$("coachResultAthlete")?.value,athlete=(people||[]).find(p=>p.id===id),rows=(cache.results||[]).filter(r=>r.athlete_id===id);
- $("coachAthleteSummary").innerHTML=athlete?`<div class="grid"><div class="card"><div class="muted">Atleta</div><b>${esc(athlete.display_name||"Atleta")}</b></div><div class="card"><div class="muted">Risultati</div><b>${rows.length}</b></div><div class="card"><div class="muted">Miglior punteggio</div><b>${rows.length?Math.max(...rows.map(r=>Number(r.total)||0)).toFixed(1):"—"}</b></div></div>`:'<div class="empty">Seleziona un atleta.</div>';
+ const id=coachSelectedAthlete,athlete=(people||[]).find(p=>p.id===id),rows=(cache.results||[]).filter(r=>r.athlete_id===id);
+ $("coachAthleteSummary").innerHTML=athlete?`<div class="grid"><div class="card"><div class="muted">Atleta</div><b>${esc(athlete.display_name||"Atleta")}</b></div><div class="card"><div class="muted">Risultati</div><b>${rows.length}</b></div><div class="card"><div class="muted">Miglior punteggio</div><b>${rows.length?Math.max(...rows.map(r=>Number(r.total)||0)).toFixed(1):"—"}</b></div></div>`:'<div class="empty">Seleziona “Vedi scheda” accanto a un atleta.</div>';
  $("coachAthleteResults").innerHTML=rows.length?rows.map(r=>`<div class="item"><div class="itemmain"><b>${esc(r.specialty_name||r.specialty_code)} · ${Number(r.total||0).toFixed(r.is_decimal?1:0)}</b><small>${esc(r.events?.title||"Gara")} · ${dateOnly(r.events?.starts_at||r.created_at)} · ${esc(r.category||"Categoria non indicata")}</small><small>${(Array.isArray(r.series)?r.series:[]).map((v,i)=>`S${i+1}: ${v}`).join(" · ")}</small></div></div>`).join(""):'<div class="empty">Questo atleta non ha ancora inserito risultati.</div>';
 }
-window.selectCoachAthlete=id=>{const el=$("coachResultAthlete");if(el){el.value=id;renderCoachAthleteCard();}};
-$("coachResultAthlete")?.addEventListener("change",renderCoachAthleteCard);
-window.openEventResult=async eventId=>{if(profile?.role!=="athlete")return;go("scores");setupScoreForm();$("scoreEvent").value=eventId;await loadExistingScore();$("scoreEntry").scrollIntoView({behavior:"smooth",block:"start"});};
-
+window.selectCoachAthlete=id=>{coachSelectedAthlete=id;renderCoachAthleteCard();$("coachAthleteSummary")?.scrollIntoView({behavior:"smooth",block:"nearest"});};
 async function refreshAll(){
  const [ch,ev,po]=await Promise.all([
  sb.from("challenges").select("*").eq("is_active",true).order("created_at",{ascending:false}),
@@ -443,10 +464,15 @@ async function refreshAll(){
   cache.achievements=a.data||[];cache.ledger=l.data||[];cache.submissions=s.data||[];cache.notes=n.data||[];
  }else{cache.achievements=[];cache.ledger=[];cache.submissions=[];cache.notes=[]}
  if(isCoach()){
-  const {data:resultRows,error:resultError}=await sb.from("results").select("*,profiles!results_athlete_id_fkey(display_name),events(title,starts_at)").order("created_at",{ascending:false});
-  cache.results=resultRows||[];
+  const [{data:resultRows,error:resultError},{data:xpRows,error:xpError}]=await Promise.all([
+   sb.from("results").select("*,profiles!results_athlete_id_fkey(display_name),events(title,starts_at)").order("created_at",{ascending:false}),
+   sb.from("xp_ledger").select("athlete_id,points")
+  ]);
+  cache.results=resultRows||[];cache.xpAll=xpRows||[];
   if(resultError)console.warn("Risultati non caricati:",resultError.message);
+  if(xpError)console.warn("Classifica XP non caricata:",xpError.message);
  }else if(aid){
+  cache.xpAll=[];
   const {data:resultRows,error:resultError}=await sb.from("results").select("*,events(title,starts_at)").eq("athlete_id",aid).order("created_at",{ascending:false});
   cache.results=resultRows||[];
   if(resultError)console.warn("Risultati non caricati:",resultError.message);
