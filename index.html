@@ -113,7 +113,7 @@
 <script src="./config.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let sb=null,session=null,profile=null,people=[],activeAthlete=null;
+let sb=null,session=null,profile=null,people=[],activeAthlete=null,peopleSchemaWarning="";
 
 let cache={challenges:[],events:[],posts:[],achievements:[],ledger:[],submissions:[],notes:[],links:[],results:[],attendance:[]};
 
@@ -273,7 +273,38 @@ async function loadApp(){
  $("subwelcome").textContent=profile.role==="coach"?"Gestisci il percorso della squadra.":profile.role==="parent"?"Segui attività e traguardi del percorso sportivo.":"Ogni allenamento è un passo avanti.";
  $("adminNav").classList.toggle("hidden",!isCoach());
  ["coachChallenge","coachAchievement","coachCalendar","coachNotes","coachPost","reviewSubmissions"].forEach(id=>$(id).classList.toggle("hidden",!isCoach()));
- if(isCoach()){const {data}=await sb.from("profiles").select("id,display_name,role,discipline,gender,birth_year,birth_date,category").order("display_name");people=data||[];populatePeople();activeAthlete=people.find(x=>x.role==="athlete")?.id||null;if(activeAthlete && $("noteAthlete"))$("noteAthlete").value=activeAthlete;}
+ if(isCoach()){
+  // Prima prova i campi completi. Se manca una colonna facoltativa (es. birth_date),
+  // ripiega sui campi fondamentali così gli account restano visibili al tecnico.
+  const fullResult=await sb.from("profiles")
+   .select("id,display_name,role,discipline,gender,birth_year,birth_date,category")
+   .order("display_name",{ascending:true});
+  let peopleRows=fullResult.data;
+  peopleSchemaWarning="";
+  if(fullResult.error){
+   console.warn("Lettura profili completa non riuscita; provo i campi essenziali:",fullResult.error);
+   const basicResult=await sb.from("profiles")
+    .select("id,display_name,role")
+    .order("display_name",{ascending:true});
+   if(basicResult.error){
+    console.error("Errore caricamento utenti Supabase:",basicResult.error);
+    people=[];
+    $("peopleList").innerHTML='<div class="empty">Impossibile caricare gli utenti: '+esc(basicResult.error.message)+'</div>';
+    ["achAthlete","noteAthlete","linkAthleteSelect","parentSelect"].forEach(id=>{if($(id))$(id).innerHTML='<option value="">Lista non disponibile</option>'});
+    $("linkParent").disabled=true;
+   }else{
+    peopleRows=(basicResult.data||[]).map(p=>({...p,discipline:null,gender:null,birth_year:null,birth_date:null,category:null}));
+    peopleSchemaWarning='<div class="notice" style="margin-bottom:10px">Gli account sono stati caricati. Per salvare la data di nascita e calcolare la categoria, esegui una sola volta il file SQL di aggiornamento profili.</div>';
+    people=peopleRows;
+    populatePeople();
+   }
+  }else{
+   people=peopleRows||[];
+   populatePeople();
+  }
+  activeAthlete=people.find(x=>x.role==="athlete")?.id||null;
+  if(activeAthlete && $("noteAthlete"))$("noteAthlete").value=activeAthlete;
+ }
  if(isParent()){const {data}=await sb.from("parent_links").select("athlete_id,profiles!parent_links_athlete_id_fkey(id,display_name)").eq("parent_id",profile.id);cache.links=data||[];activeAthlete=cache.links[0]?.athlete_id||null;$("childSwitch").classList.toggle("hidden",cache.links.length===0);$("childSelect").innerHTML=cache.links.map(l=>`<option value="${l.athlete_id}">${esc(l.profiles?.display_name||"Atleta")}</option>`).join("");if(activeAthlete)$("childSelect").value=activeAthlete}else{$("childSwitch").classList.add("hidden")}
  await refreshAll();showApp();go("home");
 }
@@ -283,7 +314,7 @@ function populatePeople(){
  ["achAthlete","noteAthlete","linkAthleteSelect"].forEach(id=>{if($(id))$(id).innerHTML=opts(athletes,"Atleta")});
  $("parentSelect").innerHTML=opts(parents,"Genitore");
  $("linkParent").disabled=!parents.length||!athletes.length;
- $("peopleList").innerHTML=people.map(p=>`<div class="item"><div class="avatar">${esc((p.display_name||"?").slice(0,1).toUpperCase())}</div><div class="itemmain"><b>${esc(p.display_name||"Utente")}</b><small>${roles[p.role]||p.role} · ${esc(p.discipline||"—")}</small><select class="field" style="margin:5px 0" onchange="changeRole('${p.id}',this.value)" ${p.id===profile.id?"disabled":""}}><option value="coach" ${p.role==="coach"?"selected":""}>Tecnico</option><option value="athlete" ${p.role==="athlete"?"selected":""}>Atleta</option><option value="parent" ${p.role==="parent"?"selected":""}>Genitore</option></select></div>${p.role==="athlete"?`<div style="min-width:150px;max-width:230px"><label for="birth_${p.id}" class="small">Data di nascita</label><input id="birth_${p.id}" class="field" style="margin:2px 0" type="date" max="${new Date().toISOString().slice(0,10)}" value="${p.birth_date||""}"><button class="btn light smallbtn" onclick="saveAthleteMeta('${p.id}')">Salva data</button><small class="muted">${esc(p.category||"Categoria da calcolare")}</small></div>`:""}</div>`).join("")||'<div class="empty">Nessun profilo disponibile. Verifica gli utenti in Supabase → Authentication → Users.</div>';
+ $("peopleList").innerHTML=peopleSchemaWarning+people.map(p=>`<div class="item"><div class="avatar">${esc((p.display_name||"?").slice(0,1).toUpperCase())}</div><div class="itemmain"><b>${esc(p.display_name||"Utente")}</b><small>${roles[p.role]||p.role} · ${esc(p.discipline||"—")}</small><select class="field" style="margin:5px 0" onchange="changeRole('${p.id}',this.value)" ${p.id===profile.id?"disabled":""}><option value="coach" ${p.role==="coach"?"selected":""}>Tecnico</option><option value="athlete" ${p.role==="athlete"?"selected":""}>Atleta</option><option value="parent" ${p.role==="parent"?"selected":""}>Genitore</option></select></div>${p.role==="athlete"?`<div style="min-width:150px;max-width:230px"><label for="birth_${p.id}" class="small">Data di nascita</label><input id="birth_${p.id}" class="field" style="margin:2px 0" type="date" max="${new Date().toISOString().slice(0,10)}" value="${p.birth_date||""}"><button class="btn light smallbtn" onclick="saveAthleteMeta('${p.id}')">Salva data</button><small class="muted">${esc(p.category||"Categoria da calcolare")}</small></div>`:""}</div>`).join("")||'<div class="empty">Nessun profilo restituito da Supabase. Verifica che gli account abbiano una riga in public.profiles e che la policy RLS consenta al tecnico di leggerla.</div>';
 }
 
 window.changeRole=async(id,value)=>{
