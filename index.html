@@ -100,8 +100,6 @@
 <section id="calendar" class="page"><div class="sectionhead"><h2>Calendario</h2><span class="pill">Attività squadra</span></div><div id="calendarList"></div><div id="coachCalendar" class="card hidden"><h3 style="margin-top:0">Programma evento</h3><label>Tipo di evento</label><select id="evType" class="field"><option value="training">Allenamento</option><option value="competition">Gara</option></select><label>Attività</label><input id="evTitle" class="field" maxlength="100" placeholder="Titolo evento"><div class="formgrid"><div><label>Data e ora di inizio</label><input id="evDate" class="field" type="datetime-local"></div><div><label>Luogo</label><input id="evLocation" class="field" maxlength="100" value="TSN Bari"></div></div><label>Descrizione</label><textarea id="evDesc" class="field" rows="2" maxlength="700" placeholder="Pistola e carabina · obiettivo..."></textarea><button id="addEvent" class="btn">Aggiungi evento</button></div></section>
 <section id="progress" class="page"><div class="sectionhead"><h2>Progressi</h2><span class="pill green">Percorso personale</span></div><div class="card section-card"><b>🏆 Record personali</b><div id="personalRecords" class="muted" style="margin-top:8px">I tuoi migliori punteggi appariranno qui.</div></div>
 <div class="card section-card"><b>📈 Andamento dei punteggi</b><div class="muted" style="margin-top:4px">Ultimi risultati registrati, dal più vecchio al più recente.</div><div id="scoreTrend"></div></div>
-<div class="card section-card" id="diaryProgressCard"><div class="listtop"><b>📊 Andamento delle valutazioni gara</b><span class="pill">Scala 1–5</span></div><p class="muted" style="margin:4px 0 10px">Seleziona un atleta per visualizzare il suo andamento e il relativo diario delle prove.</p><div id="progressAthleteFilter" class="hidden"><label for="progressAthlete">Seleziona atleta</label><select id="progressAthlete" class="field"></select></div><div id="diaryProgressCharts"></div></div>
-<div id="trainingDiaryPanel" class="card section-card"><div class="sectionhead" style="margin:0 0 8px"><h3 style="margin:0">📓 Diario delle prove</h3><span class="pill">Valutazioni</span></div><div id="trainingDiaryList"></div></div>
 
 <div class="card section-card"><b>Storico XP</b><div id="xpHistory"></div></div><div id="coachNotes" class="card hidden" style="margin-top:12px"><h3 style="margin-top:0">Nota riservata del tecnico</h3><label>Atleta</label><select id="noteAthlete" class="field"></select><textarea id="noteText" class="field" rows="3" maxlength="1500" placeholder="Nota visibile solo al tecnico..."></textarea><button id="saveNote" class="btn">Salva nota privata</button><div id="noteList"></div></div></section>
 
@@ -144,6 +142,8 @@
  </div>
  <div id="scoreCount" class="small muted" style="margin-top:12px"></div>
  <div id="scoreList"></div>
+<div class="card section-card" id="diaryProgressCard"><div class="listtop"><b>📊 Andamento delle valutazioni gara</b><span class="pill">Scala 1–5</span></div><p class="muted" style="margin:4px 0 10px">Seleziona un atleta per visualizzare il suo andamento e il relativo diario delle prove.</p><div id="progressAthleteFilter" class="hidden"><label for="progressAthlete">Seleziona atleta</label><select id="progressAthlete" class="field"></select></div><div id="diaryProgressCharts"></div></div>
+<div id="trainingDiaryPanel" class="card section-card"><div class="sectionhead" style="margin:0 0 8px"><h3 style="margin:0">📓 Diario delle prove</h3><span class="pill">Valutazioni</span></div><div id="trainingDiaryList"></div></div>
 </section>
 
 <section id="community" class="page"><div class="sectionhead"><h2>Community</h2><span class="pill green">Bacheca moderata</span></div><div class="notice">La bacheca è uno spazio di comunicazione moderato: le pubblicazioni sono gestite dal tecnico. Non sono previste chat private tra minori.</div><div id="postList" class="card"></div><div id="coachPost" class="card hidden" style="margin-top:12px"><label>Nuova comunicazione alla squadra</label><textarea id="postText" class="field" rows="3" maxlength="1500" placeholder="Avviso, incoraggiamento, informazioni..."></textarea><button id="addPost" class="btn">Pubblica comunicazione</button></div></section>
@@ -241,7 +241,7 @@ function shotsFor(specialty,category){
  if(specialty.code==="BM10"&&category.startsWith("Allievi"))shots=20;
  if(specialty.code==="BMM10")shots=40;
  if(specialty.code==="C103P"&&category.startsWith("Allievi"))shots=30;
- if(specialty.code==="P10Sp"&&category.startsWith("Allievi"))shots=40;
+ if(specialty.code==="P10Sp"&&category.startsWith("Allievi"))shots=30;
  return shots;
 }
 function seriesPlan(specialty,shots){
