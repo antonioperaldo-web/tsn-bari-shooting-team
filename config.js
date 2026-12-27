@@ -1,6 +1,6 @@
 window.TSN_CONFIG = {
 
-  url: "https://tsn-bari-shooting-team.antonio-peraldo.workers.dev/.supabase.co",
+  url: "https://dronqjxcdpdglfsmllxy.supabase.co",
 
   anonKey: "sb_publishable_M2-qRbviGETidwWgwte7Og_phFvrkqv"
 
