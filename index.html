@@ -117,6 +117,10 @@
   </div>
   <div id="scoreRule" class="muted"></div>
   <div id="seriesFields" class="seriesgrid"></div>
+  <div style="margin:10px 0">
+   <label for="scoreMouches">Mouches</label>
+   <select id="scoreMouches" class="field"></select>
+  </div>
   <div class="scoretotal"><div><span class="muted">Totale automatico</span><div class="muted" id="scoreFormat">Punteggio</div></div><b id="scoreTotal">0</b></div>
   <button id="saveScore" class="btn" style="width:100%">Salva risultato</button>
   <p class="small muted">Il risultato è associato all'evento selezionato. La modifica aggiorna il risultato esistente senza crearne un duplicato.</p>
@@ -394,6 +398,12 @@ function renderSeriesInputs(existing=null){
  const code=$("scoreSpecialty").value||"C10",s=ISSF_SPECIALTIES.find(x=>x.code===code)||ISSF_SPECIALTIES[0];
  const cat=athleteCategory(),shots=shotsFor(s,cat),plan=seriesPlan(s,shots);
  $("scoreCategory").value=cat;
+ const mouchesSelect=$("scoreMouches");
+ if(mouchesSelect){
+  const current=Number(mouchesSelect.value)||0;
+  mouchesSelect.innerHTML=Array.from({length:shots+1},(_,i)=>`<option value="${i}">${i}</option>`).join("");
+  mouchesSelect.value=String(Math.min(current,shots));
+ }
  $("scoreFormat").textContent=(s.discipline==="rifle"?"Carabina · decimali":s.discipline==="pistol"?"Pistola · numeri interi":"Bersaglio mobile · numeri interi")+" · "+shots+" colpi";
  $("seriesFields").innerHTML=plan.map((n,i)=>`<div class="seriesbox"><label>Serie ${i+1} · ${n} colpi</label><input class="series-input" data-index="${i}" type="number" min="0" max="${(n*(s.discipline==="rifle"?10.9:10)).toFixed(1)}" step="${s.discipline==="rifle"?"0.1":"1"}" value="${existing?.[i]??""}" placeholder="0"></div>`).join("");
  document.querySelectorAll(".series-input").forEach(el=>el.addEventListener("input",updateScoreTotal));
@@ -410,9 +420,10 @@ $("scoreSpecialty").addEventListener("change",async()=>loadExistingScore());
 async function loadExistingScore(){
  const event_id=$("scoreEvent").value,code=$("scoreSpecialty").value,aid=currentAthleteId();
  if(!event_id||!code||!aid)return renderSeriesInputs();
- const {data,error}=await sb.from("results").select("series").eq("event_id",event_id).eq("athlete_id",aid).eq("specialty_code",code).maybeSingle();
+ const {data,error}=await sb.from("results").select("series,mouches").eq("event_id",event_id).eq("athlete_id",aid).eq("specialty_code",code).maybeSingle();
  if(error&&error.code!=="PGRST116"){toast(error.message);return}
  renderSeriesInputs(data?.series||null);
+ if($("scoreMouches"))$("scoreMouches").value=String(data?.mouches??0);
 }
 $("saveScore").onclick=async()=>{
  if(profile?.role!=="athlete")return toast("Solo l'atleta può inserire o modificare i propri risultati.");
@@ -426,7 +437,9 @@ $("saveScore").onclick=async()=>{
  const series=inputs.map(x=>Number(x.value));
  if(series.some(x=>!Number.isFinite(x)||x<0))return toast("Controlla i valori delle serie.");
  const total=series.reduce((a,b)=>a+b,0),category=athleteCategory();
- const payload={event_id,athlete_id:profile.id,specialty_code:code,specialty_name:specialty.name,discipline:specialty.discipline,category,gender:profile.gender||null,series_count:series.length,series,total:Number(total.toFixed(1)),is_decimal:specialty.discipline==="rifle",updated_at:new Date().toISOString()};
+ const mouches=Number($("scoreMouches")?.value||0),maxMouches=shotsFor(specialty,category);
+ if(!Number.isInteger(mouches)||mouches<0||mouches>maxMouches)return toast("Controlla il valore delle mouches.");
+ const payload={event_id,athlete_id:profile.id,specialty_code:code,specialty_name:specialty.name,discipline:specialty.discipline,category,gender:profile.gender||null,series_count:series.length,series,total:Number(total.toFixed(1)),mouches,is_decimal:specialty.discipline==="rifle",updated_at:new Date().toISOString()};
  const {error}=await sb.from("results").upsert(payload,{onConflict:"athlete_id,event_id,specialty_code"});
  if(error){toast(error.message);return}
  toast("Risultato salvato.");
@@ -438,7 +451,7 @@ function renderResults(){
  $("scoreList").innerHTML=rows.map(r=>{
   const vals=Array.isArray(r.series)?r.series:[];
   const total=r.is_decimal?Number(r.total).toFixed(1):String(Math.round(Number(r.total)||0));
-  return `<div class="card listcard"><div class="listtop"><div><span class="pill">${esc(r.specialty_code)}</span><h3 style="margin:7px 0 3px">${esc(r.specialty_name||r.specialty_code)}</h3><div class="muted">${profile?.role==="coach"?esc(r.profiles?.display_name||"Atleta")+" · ":""}${esc(r.events?.title||"Gara")} · ${dateOnly(r.events?.starts_at||r.created_at)}</div></div><b style="font-size:23px;color:var(--navy)">${total}</b></div><div class="scoremeta"><span class="pill">${esc(r.category||"Categoria non indicata")}</span><span class="pill">${r.is_decimal?"Decimali":"Interi"}</span></div><div class="resultseries">${vals.map((v,i)=>"S"+(i+1)+": "+v).join(" · ")}</div>${profile?.role==="athlete"?`<button class="btn light smallbtn" style="margin-top:9px" onclick="editScore('${r.event_id}','${r.specialty_code}')">Modifica serie</button>`:""}</div>`;
+  return `<div class="card listcard"><div class="listtop"><div><span class="pill">${esc(r.specialty_code)}</span><h3 style="margin:7px 0 3px">${esc(r.specialty_name||r.specialty_code)}</h3><div class="muted">${profile?.role==="coach"?esc(r.profiles?.display_name||"Atleta")+" · ":""}${esc(r.events?.title||"Gara")} · ${dateOnly(r.events?.starts_at||r.created_at)}</div></div><b style="font-size:23px;color:var(--navy)">${total}</b></div><div class="scoremeta"><span class="pill">${esc(r.category||"Categoria non indicata")}</span><span class="pill">${r.is_decimal?"Decimali":"Interi"}</span><span class="pill">Mouches: ${Number(r.mouches)||0}</span></div><div class="resultseries">${vals.map((v,i)=>"S"+(i+1)+": "+v).join(" · ")}</div>${profile?.role==="athlete"?`<button class="btn light smallbtn" style="margin-top:9px" onclick="editScore('${r.event_id}','${r.specialty_code}')">Modifica serie</button>`:""}</div>`;
  }).join("")||'<div class="empty">Non hai ancora inserito risultati. Le gare compariranno qui quando il tecnico le pubblicherà nel calendario.</div>';
 }
 window.editScore=async(eventId,code)=>{
