@@ -403,7 +403,7 @@ function setupScoreForm(){
  entry.classList.toggle("hidden",!profile||profile.role!=="athlete");
  $("scoreCoachHint").classList.toggle("hidden",!isCoach());
  const events=cache.events.filter(e=>e.event_type==="competition");
- $("scoreEvent").innerHTML=events.map(e=>`<option value="${e.id}">${esc(fmt(e.starts_at))} · ${esc(e.title)}</option>`).join("");
+ $("scoreEvent").innerHTML=events.map(e=>`<option value="${e.id}">${esc(e.title)}</option>`).join("");
  if(!events.length)$("scoreEvent").innerHTML='<option value="">Nessuna gara nel calendario</option>';
  if(events.some(e=>e.id===previousEvent))$("scoreEvent").value=previousEvent;
  const available=specialtiesForCategory(athleteCategory());
@@ -472,7 +472,7 @@ function renderResults(){
  $("scoreList").innerHTML=rows.map(r=>{
   const vals=Array.isArray(r.series)?r.series:[];
   const total=r.is_decimal?Number(r.total).toFixed(1):String(Math.round(Number(r.total)||0));
-  return `<div class="card listcard"><div class="listtop"><div><span class="pill">${esc(r.specialty_code)}</span><h3 style="margin:7px 0 3px">${esc(r.specialty_name||r.specialty_code)}</h3><div class="muted">${profile?.role==="coach"?esc(r.profiles?.display_name||"Atleta")+" · ":""}${esc(r.events?.title||"Gara")} · ${dateOnly(r.competed_at||r.events?.starts_at||r.created_at)}</div></div><b style="font-size:23px;color:var(--navy)">${total}</b></div><div class="scoremeta"><span class="pill">${esc(r.category||"Categoria non indicata")}</span><span class="pill">${r.is_decimal?"Decimali":"Interi"}</span><span class="pill">Mouches: ${Number(r.mouches)||0}</span></div><div class="resultseries">${vals.map((v,i)=>"S"+(i+1)+": "+v).join(" · ")}</div>${profile?.role==="athlete"?`<button class="btn light smallbtn" style="margin-top:9px" onclick="editScore('${r.event_id}','${r.specialty_code}')">Modifica serie</button>`:""}</div>`;
+  return `<div class="card listcard"><div class="listtop"><div><span class="pill">${esc(r.specialty_code)}</span><h3 style="margin:7px 0 3px">${esc(r.specialty_name||r.specialty_code)}</h3><div class="muted">${profile?.role==="coach"?esc(r.profiles?.display_name||"Atleta")+" · ":""}${esc(r.events?.title||"Gara")} · ${fmt(r.competed_at||r.created_at)}</div></div><b style="font-size:23px;color:var(--navy)">${total}</b></div><div class="scoremeta"><span class="pill">${esc(r.category||"Categoria non indicata")}</span><span class="pill">${r.is_decimal?"Decimali":"Interi"}</span><span class="pill">Mouches: ${Number(r.mouches)||0}</span></div><div class="resultseries">${vals.map((v,i)=>"S"+(i+1)+": "+v).join(" · ")}</div>${profile?.role==="athlete"?`<button class="btn light smallbtn" style="margin-top:9px" onclick="editScore('${r.event_id}','${r.specialty_code}')">Modifica serie</button>`:""}</div>`;
  }).join("")||'<div class="empty">Non hai ancora inserito risultati. Le gare compariranno qui quando il tecnico le pubblicherà nel calendario.</div>';
 }
 window.editScore=async(eventId,code)=>{
@@ -519,8 +519,8 @@ function renderCoachAthleteCard(){
  const specialtyBlocks=Object.entries(bySpecialty).sort((a,b)=>a[0].localeCompare(b[0],"it")).map(([code,list])=>{
   const name=list[0].specialty_name||ISSF_SPECIALTIES.find(x=>x.code===code)?.name||code;
   const chart=scoreChartHTML(list,name);
-  const ordered=list.slice().sort((a,b)=>new Date(b.competed_at||b.events?.starts_at||b.created_at)-new Date(a.competed_at||a.events?.starts_at||a.created_at));
-  return `<section class="specialty-chart-card"><div class="specialty-chart-head"><h4>${esc(name)}</h4><span class="pill">${list.length} ${list.length===1?"risultato":"risultati"}</span></div>${chart}<details class="specialty-results"><summary>Visualizza risultati e serie</summary>${ordered.map(r=>`<div class="item"><div class="itemmain"><b>${Number(r.total||0).toFixed(r.is_decimal?1:0)} punti · ${esc(r.events?.title||"Gara")}</b><small>${dateOnly(r.competed_at||r.events?.starts_at||r.created_at)} · ${esc(r.category||"Categoria non indicata")}</small><small>${(Array.isArray(r.series)?r.series:[]).map((v,i)=>`S${i+1}: ${v}`).join(" · ")}</small></div></div>`).join("")}</details></section>`;
+  const ordered=list.slice().sort((a,b)=>new Date(b.competed_at||b.created_at)-new Date(a.competed_at||a.created_at));
+  return `<section class="specialty-chart-card"><div class="specialty-chart-head"><h4>${esc(name)}</h4><span class="pill">${list.length} ${list.length===1?"risultato":"risultati"}</span></div>${chart}<details class="specialty-results"><summary>Visualizza risultati e serie</summary>${ordered.map(r=>`<div class="item"><div class="itemmain"><b>${Number(r.total||0).toFixed(r.is_decimal?1:0)} punti · ${esc(r.events?.title||"Gara")}</b><small>${fmt(r.competed_at||r.created_at)} · ${esc(r.category||"Categoria non indicata")}</small><small>${(Array.isArray(r.series)?r.series:[]).map((v,i)=>`S${i+1}: ${v}`).join(" · ")}</small></div></div>`).join("")}</details></section>`;
  }).join("");
  const best=rows.length?Math.max(...rows.map(r=>Number(r.total)||0)):null;
  const disciplines=[...new Set(rows.map(r=>r.specialty_name||r.specialty_code).filter(Boolean))];
@@ -601,7 +601,7 @@ function render(){
  const medalNames=new Set(cache.achievements.map(a=>a.name));
  $("medalCollection").innerHTML=medalDefs.map(([name,icon])=>{const won=medalNames.has(name);return `<div class="medal-card ${won?"":"locked"}"><span class="medal-icon">${icon}</span><b>${name}</b><small>${won?"Conquistata":"Da conquistare"}</small></div>`}).join("");
  $("calendarList").innerHTML=cache.events.map(e=>{
-  return `<div class="card listcard"><div class="listtop"><div><span class="pill">${fmt(e.starts_at)}</span> <span class="pill ${e.event_type==="competition"?"gold":"green"}">${e.event_type==="competition"?"Gara":"Allenamento"}</span><h3 style="margin:8px 0 3px">${esc(e.title)}</h3><div class="muted">${esc(e.location||"TSN Bari")}</div></div><div class="ico">📅</div></div><p class="tagline">${esc(e.description||"")}</p>${isCoach()?`<div class="inline"><button class="btn light smallbtn" onclick="editEvent('${e.id}')">Modifica evento</button><button class="btn light smallbtn" onclick="toggleEventType('${e.id}','${e.event_type==="competition"?"training":"competition"}')">${e.event_type==="competition"?"Segna allenamento":"Segna come gara"}</button><button class="btn danger smallbtn" onclick="deleteEvent('${e.id}')">Elimina</button></div>`:""}</div>`;
+  return `<div class="card listcard"><div class="listtop"><div><span class="pill ${e.event_type==="competition"?"gold":"green"}">${e.event_type==="competition"?"Gara":"Allenamento"}</span> <span class="pill">${e.event_type==="competition"?"Inserimento risultati":"Gestione presenze"}</span><h3 style="margin:8px 0 3px">${esc(e.title)}</h3><div class="muted">${esc(e.location||"TSN Bari")}</div></div><div class="ico">📅</div></div><p class="tagline">${esc(e.description||"")}</p>${isCoach()?`<div class="inline"><button class="btn light smallbtn" onclick="editEvent('${e.id}')">Modifica evento</button><button class="btn light smallbtn" onclick="toggleEventType('${e.id}','${e.event_type==="competition"?"training":"competition"}')">${e.event_type==="competition"?"Segna allenamento":"Segna come gara"}</button><button class="btn danger smallbtn" onclick="deleteEvent('${e.id}')">Elimina</button></div>`:""}</div>`;
  }).join("")||'<div class="empty">Nessun evento in calendario.</div>';
  $("postList").innerHTML=cache.posts.map(postHTML).join("")||'<div class="empty">Nessuna comunicazione pubblicata.</div>';
  $("xpHistory").innerHTML=cache.ledger.map(x=>`<div class="item"><div class="itemmain"><b>${esc(x.reason)}</b><small>${dateOnly(x.created_at)}</small></div><span class="pill gold">+${x.points} XP</span></div>`).join("")||'<div class="empty">Ancora nessun XP registrato.</div>';
@@ -613,7 +613,7 @@ function render(){
  }
 }
 function scoreChartHTML(sourceRows,title){
- const rows=(sourceRows||[]).slice().sort((a,b)=>new Date(a.competed_at||a.events?.starts_at||a.created_at)-new Date(b.competed_at||b.events?.starts_at||b.created_at)).slice(-10);
+ const rows=(sourceRows||[]).slice().sort((a,b)=>new Date(a.competed_at||a.created_at)-new Date(b.competed_at||b.created_at)).slice(-10);
  if(!rows.length)return '<div class="empty">Non ci sono ancora risultati per questa specialità.</div>';
  const vals=rows.map(r=>Number(r.total_score??r.total??0));
  const best=Math.max(...vals),latest=vals[vals.length-1],prev=vals.length>1?vals[vals.length-2]:null;
@@ -680,7 +680,7 @@ function renderTrainingExtras(){
  const coachAthlete=$("noteAthlete")?.value||activeAthlete;
  const athleteResults=isCoach()?(cache.results||[]).filter(r=>!coachAthlete||r.athlete_id===coachAthlete):(cache.results||[]);
  const grouped={};athleteResults.forEach(r=>{const key=r.specialty_code||"Altro";(grouped[key]||(grouped[key]=[])).push(r)});
- const recordsBy={};Object.entries(grouped).forEach(([key,arr])=>{arr.sort((a,b)=>new Date(a.competed_at||a.events?.starts_at||a.created_at)-new Date(b.competed_at||b.events?.starts_at||b.created_at));const best=arr.reduce((m,r)=>Number(r.total??0)>Number(m.total??0)?r:m,arr[0]);const latest=arr[arr.length-1],previous=arr.length>1?arr[arr.length-2]:null;recordsBy[key]={score:Number(best.total??0),date:best.competed_at||best.events?.starts_at||best.created_at,latest:Number(latest.total??0),previous:previous?Number(previous.total??0):null}});
+ const recordsBy={};Object.entries(grouped).forEach(([key,arr])=>{arr.sort((a,b)=>new Date(a.competed_at||a.created_at)-new Date(b.competed_at||b.created_at));const best=arr.reduce((m,r)=>Number(r.total??0)>Number(m.total??0)?r:m,arr[0]);const latest=arr[arr.length-1],previous=arr.length>1?arr[arr.length-2]:null;recordsBy[key]={score:Number(best.total??0),date:best.competed_at||best.events?.starts_at||best.created_at,latest:Number(latest.total??0),previous:previous?Number(previous.total??0):null}});
  $("personalRecords").innerHTML=Object.keys(recordsBy).length?Object.entries(recordsBy).map(([k,v])=>{const delta=v.previous===null?"Prima prova registrata":(v.latest-v.previous>=0?"+":"")+(v.latest-v.previous).toFixed(1)+" rispetto alla prova precedente";return `<div class="record-row"><span><b>${esc(k)}</b><br><span class="mini-label">Record: ${v.score.toFixed(1)} · ${dateOnly(v.date)}<br>Ultima prova: ${v.latest.toFixed(1)} · ${delta}</span></span><b>${v.score.toFixed(1)}</b></div>`}).join(""):'<div class="empty">Non ci sono ancora risultati sufficienti per calcolare i record.</div>';
  $("scoreTrend").innerHTML=Object.entries(grouped).length?Object.entries(grouped).sort((a,b)=>a[0].localeCompare(b[0],"it")).map(([code,arr])=>{const name=arr[0].specialty_name||ISSF_SPECIALTIES.find(x=>x.code===code)?.name||code;return `<section class="specialty-chart-card"><div class="specialty-chart-head"><h4>${esc(name)}</h4><span class="pill">${arr.length} ${arr.length===1?"prova":"prove"}</span></div>${scoreChartHTML(arr,name)}</section>`}).join(""):'<div class="empty">Registra le prime gare per visualizzare il tuo andamento.</div>';
  const goals=cache.goals||[];
